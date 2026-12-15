@@ -40,8 +40,8 @@ sed -i.bak2 's/-mmacosx-version-min=\\\$(MACOSX_VERSION_MIN)/-miphoneos-version-
 sed -i.bak3 's/ -DMAC_OS_X_VERSION_MAX_ALLOWED=\\\$(subst \.,,\\\$(MACOSX_VERSION_MIN))//g' "$FL"
 grep -q miphoneos-version-min "$FL" && grep -q miphoneos-version-min "$PL" && echo "  patched" || echo "  WARN: patch not applied"
 
-echo "[3] autogen"
-( cd "$JDK_SRC" && sh ./autogen.sh )
+echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
+( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
 echo "[4] configure (armv7s/iOS6.1, ZERO only)"
 ( cd "$JDK_SRC" && CC="$WRAP/ios-cc" CXX="$WRAP/ios-cxx" BUILD_CC=cc BUILD_LD=cc \
