@@ -33,6 +33,15 @@ printf '#!/bin/sh\nexec %s %s "$@"\n' "$CLANG"   "$ARCH_FLAGS" > "$WRAP/ios-cc"
 printf '#!/bin/sh\nexec %s %s "$@"\n' "$CLANGXX" "$ARCH_FLAGS" > "$WRAP/ios-cxx"
 chmod +x "$WRAP/ios-cc" "$WRAP/ios-cxx"
 
+echo "[1.5] compiler smoke-test matrix (diagnose 'C compiler cannot create executables')"
+printf 'int main(void){return 0;}\n' > /tmp/ios6test.c
+run_cc(){ local label="$1"; shift; echo "--- $label ---"; if "$CLANG" "$@" /tmp/ios6test.c -o /tmp/ios6test 2>/tmp/cc.err; then echo "  OK"; else echo "  FAIL:"; head -25 /tmp/cc.err; fi; }
+run_cc "compile-only"   -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments -c
+run_cc "link-minimal"   -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments
+run_cc "link-withUndef" -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments $IOS61_UNDEF
+run_cc "link-full"      -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments $CPU_FLAGS
+run_cc "link-minimal-macosx-sdk" -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -Qunused-arguments
+
 echo "[2] patch macOS version-min -> iOS (flags.m4:670-677 + platform.m4:358 libjli); backup once"
 FL="$JDK_SRC/common/autoconf/flags.m4"; PL="$JDK_SRC/common/autoconf/platform.m4"
 [ -f "$FL.orig" ] || cp "$FL" "$FL.orig"; [ -f "$PL.orig" ] || cp "$PL" "$PL.orig"
