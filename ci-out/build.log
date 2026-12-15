@@ -1,0 +1,7 @@
+[0] sanity
+  SDK armv7 slice: OK
+[1] CC/CXX wrappers (armv7s tag + A4-safe codegen + iOS sysroot)
+[2] patch macOS version-min -> iOS (flags.m4:670-677 + platform.m4:358 libjli); backup once
+  patched
+[3] autogen
+sh: ./autogen.sh: No such file or directory
