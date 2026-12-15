@@ -34,7 +34,7 @@ jobs:
           sw_vers; xcodebuild -version || true
           echo "clang=$(xcrun --sdk macosx -f clang)"; clang --version | head -1
 
-      - name: Install autoconf (ldid dropped: not needed to compile libjvm; its openssl@3 dep source-builds for 15-25min and stalls CI)
+      - name: Install autoconf only (drop ldid to avoid openssl@3 source-build hang)
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
