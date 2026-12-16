@@ -74,6 +74,7 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only)"
     --with-jvm-variants=zero \
     --with-toolchain-type=clang \
     --with-debug-level=release \
+    --disable-headful \
     --disable-precompiled-headers --disable-ccache \
     --with-extra-cflags="$ARCH_FLAGS" \
     --with-extra-cxxflags="$ARCH_FLAGS" \
