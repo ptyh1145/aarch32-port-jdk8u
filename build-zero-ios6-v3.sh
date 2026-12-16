@@ -68,6 +68,11 @@ LB="$JDK_SRC/common/autoconf/libraries.m4"; [ -f "$LB.orig" ] || cp "$LB" "$LB.o
 awk '{ if ($0 ~ /AC_MSG_RESULT\(\[alsa pulse x11\]\)/ && !ins) { print "    CUPS_NOT_NEEDED=yes"; print "    FREETYPE_NOT_NEEDED=yes"; ins=1 } print }' "$LB" > "$LB.tmp" && mv "$LB.tmp" "$LB"
 grep -q 'CUPS_NOT_NEEDED=yes' "$LB" && grep -q 'FREETYPE_NOT_NEEDED=yes' "$LB" && echo "  cups+freetype not-needed injected (macosx branch)" || echo "  WARN: lib patch not applied"
 
+echo "[2c] hotspot gcc.make: -mmacosx-version-min -> -miphoneos-version-min (run#8: HotSpot legacy make injects its own macos version-min=11.00.00, conflicts with iPhoneOS sysroot -> 'targeting MacOSX')"
+HM="$JDK_SRC/hotspot/make/bsd/makefiles/gcc.make"; [ -f "$HM.orig" ] || cp "$HM" "$HM.orig"
+sed -i.bak6 's/-mmacosx-version-min=\$(MACOSX_VERSION_MIN)/-miphoneos-version-min=6.0/' "$HM"
+grep -q 'miphoneos-version-min=6.0' "$HM" && echo "  hotspot macos->iphone version-min patched" || echo "  WARN: hotspot gcc.make patch not applied"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
