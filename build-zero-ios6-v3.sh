@@ -103,7 +103,7 @@ curl -fsSL https://github.com/libffi/libffi/releases/download/v3.3/libffi-3.3.ta
   gcc_cv_as_cfi_pseudo_op=no \
   ./configure --host=arm-apple-darwin --build=x86_64-apple-darwin \
     --prefix="$LFP" --enable-static --disable-shared --disable-multilib --disable-docs \
-    CFLAGS="-arch armv7s -miphoneos-version-min=6.0 -isysroot $IOS_SDK -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096" && \
+    CFLAGS="-arch armv7s -miphoneos-version-min=6.0 -isysroot $IOS_SDK -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12" && \
   make -j4 && make install ) || { echo "  FATAL: libffi build failed"; exit 1; }
 [ -f "$LFP/lib/libffi.a" ] && [ -f "$LFP/lib/pkgconfig/libffi.pc" ] && echo "  libffi OK: $(ls -la "$LFP"/lib/libffi.a | awk '{print $5}')B, arch: $(lipo -info "$LFP"/lib/libffi.a 2>&1 | tr -d '\n')" || { echo "  FATAL: libffi artifacts missing"; exit 1; }
 
