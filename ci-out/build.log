@@ -22,14 +22,16 @@ ld: library not found for -lSystem
 clang: error: linker command failed with exit code 1 (use -v to see invocation)
 [2] patch macOS version-min -> iOS (flags.m4:670-677 + platform.m4:358 libjli); backup once
   patched
+[2b] patch libraries.m4: macosx branch CUPS/FREETYPE_NOT_NEEDED=yes (iOS SDK has neither; we only build hotspot, never java.desktop)
+  cups+freetype not-needed injected (macosx branch)
 [3] autogen (jdk8u: script lives in common/autoconf/, not repo root)
 Using autoconf at /usr/local/bin/autoconf [autoconf (GNU Autoconf) 2.73]
 Generating generated-configure.sh
 (No custom hook found at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/jdk/make/closed/autoconf/custom-hook.m4)
 [4] configure (armv7s/iOS6.1, ZERO only)
 Running generated-configure.sh
-configure: Configuration created at Wed Dec 16 11:04:54 UTC 2026.
-configure: configure script generated at timestamp 1797419091.
+configure: Configuration created at Wed Dec 16 11:10:59 UTC 2026.
+configure: configure script generated at timestamp 1797419456.
 checking for basename... /usr/bin/basename
 checking for bash... /bin/bash
 checking for cat... /bin/cat
@@ -235,12 +237,139 @@ configure: --with-native-debug-symbols not specified. Using values from --disabl
 checking what is not needed on MacOSX?... alsa pulse x11
 checking for X... no
 checking for X11/extensions/shape.h... no
-checking for cups/cups.h... no
-checking for cups/ppd.h... no
-checking for cups headers... no
-configure: error: Could not find cups!  
-/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/common/autoconf/generated-configure.sh: line 3066: 5: Bad file descriptor
+Using freetype: bundled
+checking for main in -ljpeg... no
+configure: Will use jpeg decoder bundled with the OpenJDK source
+checking for which giflib to use... bundled
+checking for compress in -lz... yes
+checking for which zlib to use... system
+checking for cos in -lm... yes
+checking for dlopen in -ldl... yes
+checking for LIBFFI... yes
+checking if elliptic curve crypto implementation is present... yes
+checking for number of cores... 4
+checking for memory size... 14336 MB
+checking for appropriate number of jobs to run in parallel... 4
+checking whether to use sjavac... no
+checking is ccache enabled... no, explicitly disabled
+checking if build directory is on local disk... yes
+configure: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/config.status
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/spec.gmk
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot-spec.gmk
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/bootcycle-spec.gmk
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/compare.sh
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/spec.sh
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/Makefile
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/config.h
+found it
+
+====================================================
+A new configuration has been successfully created in
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release
+using configure arguments '--openjdk-target=arm-apple-darwin11 --with-sys-root=/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk --with-boot-jdk=/Users/runner/hostedtoolcache/Java_Temurin-Hotspot_jdk/8.0.514-1/x64/Contents/Home --with-jvm-variants=zero --with-toolchain-type=clang --with-debug-level=release --disable-headful --disable-precompiled-headers --disable-ccache --with-extra-cflags='-arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -Qunused-arguments -march=armv7-a -mcpu=cortex-a8 -m ...[trunc 527]
+
+Configuration summary:
+* Debug level:    release
+* JDK variant:    normal
+* JVM variants:   zero
+* OpenJDK target: OS: macosx, CPU architecture: aarch32, address length: 32
+
+Tools summary:
+* Boot JDK:       openjdk version "1.8.0_514" OpenJDK Runtime Environment (Temurin)(build 1.8.0_514-b01) OpenJDK 64-Bit Server VM (Temurin)(build 25.514-b01, mixed mode)  (at /Users/runner/hostedtoolcache/Java_Temurin-Hotspot_jdk/8.0.514-1/x64/Contents/Home)
+* Toolchain:      clang (clang/LLVM)
+* C Compiler:     Version 17.0.0 (at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -std=gnu23)
+* C++ Compiler:   Version 17.0.0 (at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx)
+
+Build performance summary:
+* Cores to use:   4
+* Memory limit:   14336 MB
+
 [5] build HotSpot only (no freetype/X)
   CONF=macosx-aarch32-normal-zero-release (override CONF=...)
-No configurations found for /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/! Please run configure to create a configuration.
-Makefile:55: *** Cannot continue.  Stop.
+Building 'macosx-aarch32-normal-zero-release' (matching CONF=macosx-aarch32-normal-zero-release)
+Building OpenJDK for target 'hotspot' in configuration 'macosx-aarch32-normal-zero-release'
+
+## Starting hotspot
+make[2]: warning: -jN forced in submake: disabling jobserver mode.
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating directory list ../shared_dirs.lst
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+warning: [options] bootstrap class path not set in conjunction with -source 1.7
+warning: [options] bootstrap class path not set in conjunction with -source 1.7
+1 warning
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot/bsd_aarch32_zero/product/../generated/jvmtifiles/jvmtiEnv.hpp
+1 warning
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot/bsd_aarch32_zero/product/../generated/jvmtifiles/jvmtiEnter.cpp
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot/bsd_aarch32_zero/product/../generated/jvmtifiles/jvmtiEnterTrace.cpp
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot/bsd_aarch32_zero/product/../generated/jvmtifiles/bytecodeInterpreterWithChecks.cpp
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot/bsd_aarch32_zero/product/../generated/jvmtifiles/jvmti.h
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot/bsd_aarch32_zero/product/../generated/jvmtifiles/jvmtiEnvRecommended.cpp
+warning: [options] bootstrap class path not set in conjunction with -source 1.7
+1 warning
+Generating jfrEventClasses.hpp
+dtrace headers generated
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/compiler/abstractCompiler.cpp
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/utilities/accessFlags.cpp
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/concurrentMarkSweep/adaptiveFreeList.cpp
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/shared/adaptiveSizePolicy.cpp
+clang++: error: invalid argument '-mmacosx-version-min=11.00.00' not allowed with '-miphoneos-version-min=6.0'
+clang++: error: using sysroot for 'iPhoneOS' but targeting 'MacOSX' [-Werror,-Wincompatible-sysroot]
+clang++: error: invalid argument '-mmacosx-version-min=11.00.00' not allowed with '-miphoneos-version-min=6.0'
+clang++: error: using sysroot for 'iPhoneOS' but targeting 'MacOSX' [-Werror,-Wincompatible-sysroot]
+make[6]: *** [accessFlags.o] Error 1
+make[6]: *** Waiting for unfinished jobs....
+make[6]: *** [abstractCompiler.o] Error 1
+clang++: error: invalid argument '-mmacosx-version-min=11.00.00' not allowed with '-miphoneos-version-min=6.0'
+clang++: error: using sysroot for 'iPhoneOS' but targeting 'MacOSX' [-Werror,-Wincompatible-sysroot]
+clang++: error: invalid argument '-mmacosx-version-min=11.00.00' not allowed with '-miphoneos-version-min=6.0'
+clang++: error: using sysroot for 'iPhoneOS' but targeting 'MacOSX' [-Werror,-Wincompatible-sysroot]
+make[6]: *** [adaptiveSizePolicy.o] Error 1
+make[6]: *** [adaptiveFreeList.o] Error 1
+make[5]: *** [the_vm] Error 2
+make[4]: *** [productzero] Error 2
+make[3]: *** [generic_buildzero] Error 2
+make[2]: *** [productzero] Error 2
+make[1]: *** [/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-zero-release/hotspot/_hotspot.timestamp] Error 2
+make: *** [hotspot-only] Error 2
