@@ -62,6 +62,12 @@ sed -i.bak2 's/-mmacosx-version-min=\\\$(MACOSX_VERSION_MIN)/-miphoneos-version-
 sed -i.bak3 's/ -DMAC_OS_X_VERSION_MAX_ALLOWED=\\\$(subst \.,,\\\$(MACOSX_VERSION_MIN))//g' "$FL"
 grep -q miphoneos-version-min "$FL" && grep -q miphoneos-version-min "$PL" && echo "  patched" || echo "  WARN: patch not applied"
 
+echo "[2b] patch libraries.m4: macosx branch CUPS/FREETYPE_NOT_NEEDED=yes (iOS SDK has neither; we only build hotspot, never java.desktop)"
+LB="$JDK_SRC/common/autoconf/libraries.m4"; [ -f "$LB.orig" ] || cp "$LB" "$LB.orig"
+# unique anchor: the macosx-only AC_MSG_RESULT([alsa pulse x11]) (windows = 'alsa cups pulse x11', bsd = 'alsa')
+awk '{ if ($0 ~ /AC_MSG_RESULT\(\[alsa pulse x11\]\)/ && !ins) { print "    CUPS_NOT_NEEDED=yes"; print "    FREETYPE_NOT_NEEDED=yes"; ins=1 } print }' "$LB" > "$LB.tmp" && mv "$LB.tmp" "$LB"
+grep -q 'CUPS_NOT_NEEDED=yes' "$LB" && grep -q 'FREETYPE_NOT_NEEDED=yes' "$LB" && echo "  cups+freetype not-needed injected (macosx branch)" || echo "  WARN: lib patch not applied"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
