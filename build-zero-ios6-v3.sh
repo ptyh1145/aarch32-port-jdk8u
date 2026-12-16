@@ -48,17 +48,15 @@ alias_tbd libdl      "$IOS_SDK/usr/lib/libSystem.tbd"
 echo "[1] normalizing CC/CXX wrappers (armv7s tag + A4 codegen + iOS sysroot; STRIP any injected -mmacosx-version-min)"
 WRAP="$JDK_SRC/build-ios6-wrap"; mkdir -p "$WRAP"
 mkwrap(){ local f="$1" comp="$2" flags="$3"; cat > "$f" <<EOF
-#!/bin/sh
+#!/bin/bash
 COMPILER='$comp'
 ARCHFLAGS='$flags'
-na=""
+args=()
 for a in "\$@"; do
-  case "\$a" in
-    -mmacosx-version-min=*) continue ;;
-  esac
-  na="\$na \"\$a\""
+  [[ "\$a" == -mmacosx-version-min=* ]] && continue
+  args+=("\$a")
 done
-eval exec "\$COMPILER" \$ARCHFLAGS "\$na"
+exec "\$COMPILER" \$ARCHFLAGS "\${args[@]}"
 EOF
 chmod +x "$f"; }
 mkwrap "$WRAP/ios-cc"  "$CLANG"   "$ARCH_FLAGS"
