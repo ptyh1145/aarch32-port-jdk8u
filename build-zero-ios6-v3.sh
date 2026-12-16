@@ -156,6 +156,17 @@ OZ="$JDK_SRC/hotspot/src/os_cpu/bsd_zero/vm/os_bsd_zero.cpp"; [ -f "$OZ.orig" ] 
 sed -i.bakP9 's|#ifndef _LP64|#if !defined(_LP64) \&\& !defined(__clang__)|' "$OZ"
 grep -q '!defined(__clang__)' "$OZ" && echo "  os_bsd_zero sync_8 stub guarded for clang" || echo "  WARN: sync_8 guard miss"
 
+echo "[2h] os/bsd iOS round2 (run 49817996693: dyld bind, crt_externs, libproc) — [2g] all passed"
+# 1) _dyld_bind_fully_image_containing_address: explicitly unavailable on iOS (dyld early-bind workaround, not needed for zero/iOS)
+sed -i.bakD1 's|_dyld_bind_fully_image_containing_address((const void \*) \&os::init);|#ifndef OS_IOS\n  _dyld_bind_fully_image_containing_address((const void *) \&os::init);\n#endif|' "$OB"
+# 2) <crt_externs.h> absent on iOS; _NSGetEnviron() itself IS in libSystem -> declare it manually
+sed -i.bakD2 's|#include <crt_externs.h>|#ifdef OS_IOS\nextern char ***_NSGetEnviron(void);\n#else\n#include <crt_externs.h>\n#endif|' "$OB"
+grep -q 'extern char \*\*\*_NSGetEnviron' "$OB" && echo "  os_bsd.cpp dyld+crt_externs patched" || echo "  WARN: os_bsd r2 miss"
+# 3) os_perf_bsd: libproc absent on iOS -> stubs so system_processes() returns unsupported (proc_listpids->0)
+OP="$JDK_SRC/hotspot/src/os/bsd/vm/os_perf_bsd.cpp"
+sed -i.bakD3 's|  #import <libproc.h>|  #ifdef OS_IOS\n    #define PROC_ALL_PIDS 1\n    #define PROC_PIDPATHINFO_MAXSIZE 4\n    static inline int proc_listpids(int,int,void*,int){return 0;}\n    static inline int proc_pidpath(int,void*,unsigned){return -1;}\n  #else\n    #import <libproc.h>\n  #endif|' "$OP"
+grep -q 'PROC_PIDPATHINFO_MAXSIZE 4' "$OP" && echo "  os_perf_bsd libproc stubbed" || echo "  WARN: os_perf r2 miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
