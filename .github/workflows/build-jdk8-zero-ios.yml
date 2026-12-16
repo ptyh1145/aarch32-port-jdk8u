@@ -108,10 +108,6 @@ jobs:
             echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID";
             echo "time=$(date -u +%FT%TZ)"; echo "xcode=$(xcodebuild -version 2>/dev/null|head -1)"; } > ci-out/status.txt
           git config user.name "astral-ios6-ci"; git config user.email "ci@localhost.local"
-          # rebase onto latest remote tip so a concurrent push (e.g. another run or my retrigger)
-          # doesn't cause a non-fast-forward rejection that silently drops the log.
-          git fetch origin "$GITHUB_REF_NAME" 2>/dev/null || true
-          git reset --soft "origin/$GITHUB_REF_NAME" 2>/dev/null || true
-          git checkout -- . 2>/dev/null || true
           git add -f ci-out; git commit -m "ci: jdk8-zero $GITHUB_SHA [skip ci]" || echo "no changes"
-          git push origin "HEAD:${GITHUB_REF_NAME}" || { git fetch origin "$GITHUB_REF_NAME" && git reset --soft "origin/$GITHUB_REF_NAME" && git add -f ci-out && git commit -m "ci: jdk8-zero $GITHUB_SHA [skip ci] retry" 2>/dev/null; git push origin "HEAD:${GITHUB_REF_NAME}" || echo "push failed (non-fatal)"; }
+          # publish to a DEDICATED results branch (CI-only, force) -> never races with ios6-zero pushes
+          git push --force origin "HEAD:ci-results" || echo "push to ci-results failed (non-fatal)"
