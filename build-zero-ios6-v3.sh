@@ -21,11 +21,24 @@ CLANGXX="$(xcrun --sdk macosx -f clang++)"
 IOS61_UNDEF="-Wl,-U,__tlv_bootstrap -Wl,-U,__tlv_atexit -Wl,-U,_openat -Wl,-U,_fstatat -Wl,-U,_renameat -Wl,-U,_unlinkat"
 ARCH_FLAGS="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK -Qunused-arguments $CPU_FLAGS"
 
-echo "[0] sanity"
+echo "[0] sanity + SDK tbd patch"
 test -d "$JDK_SRC/hotspot/src/os_cpu/bsd_zero" || { echo "no bsd_zero"; exit 1; }
 test -d "$IOS_SDK" || { echo "IOS_SDK not found: $IOS_SDK"; exit 1; }
 test -x "$BOOT_JDK/bin/java" || { echo "BOOT_JDK not found (BOOT_JDK/JAVA_HOME)"; exit 1; }
 grep -q armv7 "$IOS_SDK/usr/lib/libSystem.tbd" 2>/dev/null && echo "  SDK armv7 slice: OK" || echo "  WARN: libSystem.tbd no armv7"
+
+# ROOT-CAUSE FIX (run#5 smoke matrix proved: compile OK, link fails on ld64 "malformed file, unknown platform"):
+# the iOS 6.1 SDK ships tapi-tbd-v3 files with `platform: (null)`, which Xcode15/16 ld64 rejects.
+# Port of work/ios6/build-ci.sh lines 109-114 (their fix_sdk_tbd.py) + alias libc/libm (lines 84-107).
+echo "  patching tbd platform (null)->ios ..."
+find "$IOS_SDK/usr/lib" -name '*.tbd' -print0 2>/dev/null | xargs -0 -I{} sed -i '' -E 's/^platform:[[:space:]]*\(null\)/platform:              ios/' {} 2>/dev/null || true
+grep -c -E '^platform:[[:space:]]*ios' "$IOS_SDK/usr/lib/libSystem.tbd" 2>/dev/null | xargs -I{} echo "    libSystem.tbd platform:ios lines: {}"
+# alias libs HotSpot links with -lc/-lm/-lpthread/-ldl but iOS SDK only has libSystem(+system/libsystem_m)
+alias_tbd(){ local n="$1" s="$2" d="$IOS_SDK/usr/lib/$1.tbd"; [ -f "$d" ] || { [ -f "$s" ] && { cp "$s" "$d"; sed -i '' '/^parent-umbrella:/d' "$d"; echo "    alias: $n.tbd"; }; }; }
+alias_tbd libc       "$IOS_SDK/usr/lib/libSystem.tbd"
+alias_tbd libm       "$IOS_SDK/usr/lib/system/libsystem_m.tbd"
+alias_tbd libpthread "$IOS_SDK/usr/lib/libSystem.tbd"
+alias_tbd libdl      "$IOS_SDK/usr/lib/libSystem.tbd"
 
 echo "[1] CC/CXX wrappers (armv7s tag + A4-safe codegen + iOS sysroot)"
 WRAP="$JDK_SRC/build-ios6-wrap"; mkdir -p "$WRAP"
