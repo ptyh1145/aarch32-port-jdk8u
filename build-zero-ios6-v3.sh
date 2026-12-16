@@ -20,6 +20,11 @@ CLANGXX="$(xcrun --sdk macosx -f clang++)"
 # iOS 6.1 SDK missing-symbol pass-throughs (from build-ci.sh; 8.1 SDK already has the *at ones)
 IOS61_UNDEF="-Wl,-U,__tlv_bootstrap -Wl,-U,__tlv_atexit -Wl,-U,_openat -Wl,-U,_fstatat -Wl,-U,_renameat -Wl,-U,_unlinkat"
 ARCH_FLAGS="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK -Qunused-arguments $CPU_FLAGS"
+# The stripped iOS 6.1 SDK (3.8MB) has C headers but NO libc++ headers (usr/include/c++/v1) -> C++ <new> not found.
+# Take C++ stdlib headers from the host Xcode macOS SDK libc++ via -isystem; C headers/libs still come from iOS sysroot.
+MACSDK="$(xcrun --sdk macosx --show-sdk-path)"
+LIBCXX_INC="$MACSDK/usr/include/c++/v1"
+CXX_ARCH_FLAGS="$ARCH_FLAGS -stdlib=libc++ -isystem $LIBCXX_INC"
 
 echo "[0] sanity + SDK tbd patch"
 test -d "$JDK_SRC/hotspot/src/os_cpu/bsd_zero" || { echo "no bsd_zero"; exit 1; }
@@ -42,10 +47,10 @@ alias_tbd libdl      "$IOS_SDK/usr/lib/libSystem.tbd"
 
 echo "[1] normalizing CC/CXX wrappers (armv7s tag + A4 codegen + iOS sysroot; STRIP any injected -mmacosx-version-min)"
 WRAP="$JDK_SRC/build-ios6-wrap"; mkdir -p "$WRAP"
-mkwrap(){ local f="$1" comp="$2"; cat > "$f" <<EOF
+mkwrap(){ local f="$1" comp="$2" flags="$3"; cat > "$f" <<EOF
 #!/bin/sh
 COMPILER='$comp'
-ARCHFLAGS='$ARCH_FLAGS'
+ARCHFLAGS='$flags'
 na=""
 for a in "\$@"; do
   case "\$a" in
@@ -56,8 +61,8 @@ done
 eval exec "\$COMPILER" \$ARCHFLAGS "\$na"
 EOF
 chmod +x "$f"; }
-mkwrap "$WRAP/ios-cc"  "$CLANG"
-mkwrap "$WRAP/ios-cxx" "$CLANGXX"
+mkwrap "$WRAP/ios-cc"  "$CLANG"   "$ARCH_FLAGS"
+mkwrap "$WRAP/ios-cxx" "$CLANGXX" "$CXX_ARCH_FLAGS"
 printf 'int main(void){return 0;}\n' > /tmp/nt.c
 "$WRAP/ios-cc" -mmacosx-version-min=11.0 /tmp/nt.c -o /tmp/nt.bin 2>/tmp/nt.err && echo "  wrapper strips macos-min: OK" || { echo "  wrapper selftest FAILED:"; head -6 /tmp/nt.err; }
 
@@ -123,7 +128,7 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     --disable-headful \
     --disable-precompiled-headers --disable-ccache \
     --with-extra-cflags="$ARCH_FLAGS" \
-    --with-extra-cxxflags="$ARCH_FLAGS" \
+    --with-extra-cxxflags="$CXX_ARCH_FLAGS" \
     --with-extra-ldflags="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK $IOS61_UNDEF" \
     "$@" )
 
