@@ -19,7 +19,7 @@ CLANG="$(xcrun --sdk macosx -f clang)"
 CLANGXX="$(xcrun --sdk macosx -f clang++)"
 # iOS 6.1 SDK missing-symbol pass-throughs (from build-ci.sh; 8.1 SDK already has the *at ones)
 IOS61_UNDEF="-Wl,-U,__tlv_bootstrap -Wl,-U,__tlv_atexit -Wl,-U,_openat -Wl,-U,_fstatat -Wl,-U,_renameat -Wl,-U,_unlinkat"
-ARCH_FLAGS="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK -Qunused-arguments -Wno-sync-alignment -Wno-error $CPU_FLAGS"
+ARCH_FLAGS="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK -Qunused-arguments -DOS_IOS -Wno-sync-alignment -Wno-error $CPU_FLAGS"
 # The stripped iOS 6.1 SDK (3.8MB) has C headers but NO libc++ headers (usr/include/c++/v1) -> C++ <new> not found.
 # Take C++ stdlib headers from the host Xcode macOS SDK libc++ via -isystem; C headers/libs still come from iOS sysroot.
 MACSDK="$(xcrun --sdk macosx --show-sdk-path)"
@@ -135,6 +135,26 @@ echo "  UseMembar->pd_UseMembar patched in $n files"
 DTM="$JDK_SRC/hotspot/make/bsd/makefiles/dtrace.make"; [ -f "$DTM.orig" ] || cp "$DTM" "$DTM.orig"
 sed -i.bakC 's|^CFLAGS += -DDTRACE_ENABLED|#CFLAGS += -DDTRACE_ENABLED|' "$DTM"
 grep -q '^#CFLAGS += -DDTRACE_ENABLED' "$DTM" && echo "  DTRACE_ENABLED disabled" || echo "  WARN: dtrace patch miss"
+
+echo "[2g] os/bsd iOS guards (run: HOTSPOT_LIB_ARCH fixed; now sys/proc_info.h + vm_version_ext_x86 + __sync_8 builtin)"
+# 1) os_bsd.cpp: sys/proc_info.h + objc-auto.h are macOS-only (absent on iOS SDK); no proc_* symbols used -> guard out.
+OB="$JDK_SRC/hotspot/src/os/bsd/vm/os_bsd.cpp"; [ -f "$OB.orig" ] || cp "$OB" "$OB.orig"
+sed -i.bakP1 's|# include <sys/proc_info.h>|# ifndef OS_IOS\n#  include <sys/proc_info.h>\n# endif|' "$OB"
+sed -i.bakP2 's|# include <objc/objc-auto.h>|# ifndef OS_IOS\n#  include <objc/objc-auto.h>\n# endif|' "$OB"
+grep -q 'ifndef OS_IOS' "$OB" && echo "  os_bsd.cpp proc_info/objc-auto guarded" || echo "  WARN: os_bsd guard miss"
+# 2) os_perf_bsd.cpp: hardcodes x86 vm_version_ext. Replace VM_Version_Ext uses with os equivalents + guard include.
+OP="$JDK_SRC/hotspot/src/os/bsd/vm/os_perf_bsd.cpp"; [ -f "$OP.orig" ] || cp "$OP" "$OP.orig"
+sed -i.bakP3 's|#include "vm_version_ext_x86.hpp"|#ifdef X86\n#include "vm_version_ext_x86.hpp"\n#endif|' "$OP"
+sed -i.bakP4 's|VM_Version_Ext::number_of_threads()|os::active_processor_count()|g' "$OP"
+sed -i.bakP5 's|VM_Version_Ext::number_of_cores()|os::active_processor_count()|g' "$OP"
+sed -i.bakP6 's|VM_Version_Ext::number_of_sockets()|(jint)1|g' "$OP"
+sed -i.bakP7 's|VM_Version_Ext::cpu_name()|strdup("ARMv7")|g' "$OP"
+sed -i.bakP8 's|VM_Version_Ext::cpu_description()|strdup("ARMv7")|g' "$OP"
+[ "$(grep -c 'VM_Version_Ext' "$OP")" = "0" ] && echo "  os_perf_bsd x86 deps removed" || echo "  WARN: VM_Version_Ext still present ($(grep -c VM_Version_Ext "$OP"))"
+# 3) os_bsd_zero.cpp: manual __sync_val_compare_and_swap_8 stub collides with clang builtin -> skip on clang.
+OZ="$JDK_SRC/hotspot/src/os_cpu/bsd_zero/vm/os_bsd_zero.cpp"; [ -f "$OZ.orig" ] || cp "$OZ" "$OZ.orig"
+sed -i.bakP9 's|#ifndef _LP64|#if !defined(_LP64) \&\& !defined(__clang__)|' "$OZ"
+grep -q '!defined(__clang__)' "$OZ" && echo "  os_bsd_zero sync_8 stub guarded for clang" || echo "  WARN: sync_8 guard miss"
 
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
