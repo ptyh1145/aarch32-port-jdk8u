@@ -112,6 +112,18 @@ curl -fsSL https://github.com/libffi/libffi/releases/download/v3.3/libffi-3.3.ta
   make -j4 && make install ) || { echo "  FATAL: libffi build failed"; exit 1; }
 [ -f "$LFP/lib/libffi.a" ] && [ -f "$LFP/lib/pkgconfig/libffi.pc" ] && echo "  libffi OK: $(ls -la "$LFP"/lib/libffi.a | awk '{print $5}')B, arch: $(lipo -info "$LFP"/lib/libffi.a 2>&1 | tr -d '\n')" || { echo "  FATAL: libffi artifacts missing"; exit 1; }
 
+echo "[2f] hotspot iOS source patches (run: libc++ OK now; next = UseMembar order + arm __kernel_cmpxchg + sys/sdt.h)"
+AZ="$JDK_SRC/hotspot/src/os_cpu/bsd_zero/vm/atomic_bsd_zero.inline.hpp"; [ -f "$AZ.orig" ] || cp "$AZ" "$AZ.orig"
+# A: os.hpp:431 uses UseMembar (declared by globals.hpp) but this TU includes os.hpp before globals -> undeclared.
+# B: iOS SDK's mach/arm header #defines ARM, so the arm_* helpers (Linux __kernel_cmpxchg, absent on iOS) get selected
+#    and even mismatch intptr_t(long) vs int. #undef ARM makes the whole file use generic __sync_* (correct for iOS armv7).
+sed -i.bakAB 's|#include "runtime/os.hpp"|#include "runtime/globals.hpp"\n#include "runtime/os.hpp"\n#undef ARM|' "$AZ"
+grep -q 'runtime/globals.hpp' "$AZ" && grep -q '#undef ARM' "$AZ" && echo "  atomic_bsd_zero patched (globals include + #undef ARM)" || echo "  WARN: A/B patch miss"
+# C: iOS SDK has no <sys/sdt.h> (DTrace). dtrace.make adds -DDTRACE_ENABLED -> dtrace.hpp includes sys/sdt.h. Disable it.
+DTM="$JDK_SRC/hotspot/make/bsd/makefiles/dtrace.make"; [ -f "$DTM.orig" ] || cp "$DTM" "$DTM.orig"
+sed -i.bakC 's|^CFLAGS += -DDTRACE_ENABLED|#CFLAGS += -DDTRACE_ENABLED|' "$DTM"
+grep -q '^#CFLAGS += -DDTRACE_ENABLED' "$DTM" && echo "  DTRACE_ENABLED disabled" || echo "  WARN: dtrace patch miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
