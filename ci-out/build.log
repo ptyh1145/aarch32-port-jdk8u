@@ -29,7 +29,7 @@ clang: error: linker command failed with exit code 1 (use -v to see invocation)
   hotspot macos->iphone version-min patched
 [2d] globalDefinitions_gcc.hpp: finite(f) -> isfinite(f) (run#9: iOS removed finite()=__IPHONE_NA; standard C99 isfinite available)
   finite->isfinite patched (4 occurrences)
-[2e] cross-build libffi (armv7/iOS6.1 static) — run#9: Zero hard-requires <ffi.h>; jdk8 finds it via PKG_CHECK_MODULES which grabbed HOST macOS libffi (x86_64, includes os/availability.h absent on iOS6.1)
+[2e] cross-build libffi (armv7/iOS6.1 static) — Zero hard-requires <ffi.h>; run#10: 3.4.6 failed (PAGE_MAX_SIZE gone on new SDK + arm sysv.S emits .cfi_* that Mach-O clang-as rejects)
   libffi source + prebuilt configure ready
 configure: WARNING: unrecognized options: --disable-multilib
 checking build system type... x86_64-apple-darwin
@@ -47,7 +47,7 @@ checking whether build environment is sane... yes
 checking for arm-apple-darwin-strip... no
 checking for strip... strip
 configure: WARNING: using cross tools not prefixed with host triplet
-checking for a race-free mkdir -p... ../install-sh -c -d
+checking for a thread-safe mkdir -p... ../install-sh -c -d
 checking for gawk... no
 checking for mawk... no
 checking for nawk... no
@@ -60,22 +60,20 @@ checking for C compiler default output file name... a.out
 checking for suffix of executables... 
 checking whether we are cross compiling... yes
 checking for suffix of object files... o
-checking whether the compiler supports GNU C... yes
+checking whether we are using the GNU C compiler... yes
 checking whether /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc accepts -g... yes
-checking for /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc option to enable C11 features... none needed
+checking for /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc option to accept ISO C89... none needed
 checking whether /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc understands -c and -o together... yes
 checking whether make supports the include directive... yes (GNU style)
 checking dependency style of /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc... gcc3
-checking whether the compiler supports GNU C++... yes
+checking whether we are using the GNU C++ compiler... yes
 checking whether /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx accepts -g... yes
-checking for /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx option to enable C++11 features... unsupported
-checking for /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx option to enable C++98 features... unsupported
 checking dependency style of /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx... gcc3
 checking dependency style of /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc... gcc3
-checking for grep that handles long lines and -e... /usr/bin/grep
-checking for egrep... /usr/bin/grep -E
 checking how to print strings... printf
 checking for a sed that does not truncate output... /usr/bin/sed
+checking for grep that handles long lines and -e... /usr/bin/grep
+checking for egrep... /usr/bin/grep -E
 checking for fgrep... /usr/bin/grep -F
 checking for ld used by /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc... /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld
 checking if the linker (/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld) is GNU ld... no
@@ -90,8 +88,6 @@ checking the maximum length of command line arguments... 786432
 checking how to convert x86_64-apple-darwin file names to arm-apple-darwin format... func_convert_file_noop
 checking how to convert x86_64-apple-darwin file names to toolchain format... func_convert_file_noop
 checking for /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld option to reload object files... -r
-checking for arm-apple-darwin-file... no
-checking for file... file
 checking for arm-apple-darwin-objdump... no
 checking for objdump... objdump
 checking how to recognize dependent libraries... pass_all
@@ -124,14 +120,16 @@ checking for otool64... no
 checking for -single_module linker flag... yes
 checking for -exported_symbols_list linker flag... yes
 checking for -force_load linker flag... yes
-checking for stdio.h... yes
+checking how to run the C preprocessor... /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -E
+checking for ANSI C header files... yes
+checking for sys/types.h... yes
+checking for sys/stat.h... yes
 checking for stdlib.h... yes
 checking for string.h... yes
+checking for memory.h... yes
+checking for strings.h... yes
 checking for inttypes.h... yes
 checking for stdint.h... yes
-checking for strings.h... yes
-checking for sys/stat.h... yes
-checking for sys/types.h... yes
 checking for unistd.h... yes
 checking for dlfcn.h... yes
 checking for objdir... .libs
@@ -160,28 +158,37 @@ checking if /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-
 checking whether the /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx linker (/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld) supports shared libraries... yes
 checking dynamic linker characteristics... darwin dyld
 checking how to hardcode library paths into programs... immediate
-checking for arm-apple-darwin-readelf... no
-checking for readelf... no
 checking size of size_t... 4
 checking for C compiler vendor... clang
-checking CFLAGS for most reasonable warnings... -Wall
+checking CFLAGS for maximum warnings... -Wall
 checking whether to enable maintainer-specific portions of Makefiles... no
-checking for sys/memfd.h... no
-checking for memfd_create... no
-checking for egrep... (cached) /usr/bin/grep -E
+checking sys/mman.h usability... yes
+checking sys/mman.h presence... yes
+checking for sys/mman.h... yes
+checking for mmap... yes
+checking for mkostemp... no
+checking for sys/mman.h... (cached) yes
+checking for mmap... (cached) yes
+checking whether read-only mmap of a plain file works... yes
+checking whether mmap from /dev/zero works... no
+checking for MAP_ANON(YMOUS)... yes
+checking whether mmap with MAP_ANON(YMOUS) works... yes
+checking for ANSI C header files... (cached) yes
 checking for memcpy... yes
-checking for alloca.h... yes
+checking for size_t... yes
+checking for working alloca.h... yes
+checking for alloca... yes
 checking size of double... 8
 checking size of long double... 8
 checking whether byte ordering is bigendian... no
-checking assembler .cfi pseudo-op support... yes
-checking whether compiler supports pointer authentication... no
+checking assembler .cfi pseudo-op support... (cached) no
 checking for _ prefix in compiled symbols... yes
-checking whether C compiler accepts -fno-lto... yes
-checking whether .eh_frame section should be read-only... yes
+checking whether .eh_frame section should be read-only... no
 checking for __attribute__((visibility("hidden")))... yes
 clang: error: unsupported option '-print-multi-os-directory'
 clang: error: no input files
+checking for ld used by /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc... (cached) /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld
+checking if the linker (/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld) is GNU ld... (cached) no
 configure: versioning on shared library symbols is no
 checking that generated files are newer than configure... done
 configure: creating ./config.status
@@ -210,113 +217,51 @@ make[3]: Nothing to be done for `all'.
 Making all in man
 make[3]: Nothing to be done for `all'.
 depbase=`echo src/prep_cif.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/prep_cif.lo -MD -MP -MF $depbase.Tpo -c -o src/prep_cif.lo ../src/prep_cif.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/prep_cif.lo -MD -MP -MF $depbase.Tpo -c -o src/prep_cif.lo ../src/prep_cif.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/types.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/types.lo -MD -MP -MF $depbase.Tpo -c -o src/types.lo ../src/types.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/types.lo -MD -MP -MF $depbase.Tpo -c -o src/types.lo ../src/types.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/raw_api.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/raw_api.lo ../src/raw_api.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/raw_api.lo ../src/raw_api.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/java_raw_api.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/java_raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/java_raw_api.lo ../src/java_raw_api.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/java_raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/java_raw_api.lo ../src/java_raw_api.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/raw_api.lo -MD -MP -MF src/.deps/raw_api.Tpo -c ../src/raw_api.c -o src/raw_api.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/java_raw_api.lo -MD -MP -MF src/.deps/java_raw_api.Tpo -c ../src/java_raw_api.c -o src/java_raw_api.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/types.lo -MD -MP -MF src/.deps/types.Tpo -c ../src/types.c -o src/types.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/prep_cif.lo -MD -MP -MF src/.deps/prep_cif.Tpo -c ../src/prep_cif.c -o src/prep_cif.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/raw_api.lo -MD -MP -MF src/.deps/raw_api.Tpo -c ../src/raw_api.c -o src/raw_api.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/types.lo -MD -MP -MF src/.deps/types.Tpo -c ../src/types.c -o src/types.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/prep_cif.lo -MD -MP -MF src/.deps/prep_cif.Tpo -c ../src/prep_cif.c -o src/prep_cif.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/java_raw_api.lo -MD -MP -MF src/.deps/java_raw_api.Tpo -c ../src/java_raw_api.c -o src/java_raw_api.o
 ../src/java_raw_api.c:328:46: warning: 'ffi_java_raw_size' is deprecated [-Wdeprecated-declarations]
   328 |   ffi_java_raw *raw = (ffi_java_raw*)alloca (ffi_java_raw_size (cif));
       |                                              ^
-include/ffi.h:315:56: note: 'ffi_java_raw_size' has been explicitly marked deprecated here
-  315 | size_t ffi_java_raw_size (ffi_cif *cif) __attribute__((deprecated));
+include/ffi.h:299:56: note: 'ffi_java_raw_size' has been explicitly marked deprecated here
+  299 | size_t ffi_java_raw_size (ffi_cif *cif) __attribute__((deprecated));
       |                                                        ^
 ../src/java_raw_api.c:331:3: warning: 'ffi_java_ptrarray_to_raw' is deprecated [-Wdeprecated-declarations]
   331 |   ffi_java_ptrarray_to_raw (cif, avalue, raw);
       |   ^
-include/ffi.h:311:93: note: 'ffi_java_ptrarray_to_raw' has been explicitly marked deprecated here
-  311 | void ffi_java_ptrarray_to_raw (ffi_cif *cif, void **args, ffi_java_raw *raw) __attribute__((deprecated));
+include/ffi.h:295:93: note: 'ffi_java_ptrarray_to_raw' has been explicitly marked deprecated here
+  295 | void ffi_java_ptrarray_to_raw (ffi_cif *cif, void **args, ffi_java_raw *raw) __attribute__((deprecated));
       |                                                                                             ^
-2 warnings generated.
 depbase=`echo src/closures.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/closures.lo -MD -MP -MF $depbase.Tpo -c -o src/closures.lo ../src/closures.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/closures.lo -MD -MP -MF $depbase.Tpo -c -o src/closures.lo ../src/closures.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
-depbase=`echo src/tramp.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/tramp.lo -MD -MP -MF $depbase.Tpo -c -o src/tramp.lo ../src/tramp.c &&\
-	mv -f $depbase.Tpo $depbase.Plo
+2 warnings generated.
 depbase=`echo src/arm/ffi.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/arm/ffi.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/ffi.lo ../src/arm/ffi.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/arm/ffi.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/ffi.lo ../src/arm/ffi.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/arm/sysv.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src  -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -MT src/arm/sysv.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/sysv.lo ../src/arm/sysv.S &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src  -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -MT src/arm/sysv.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/sysv.lo ../src/arm/sysv.S &&\
 	mv -f $depbase.Tpo $depbase.Plo
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/closures.lo -MD -MP -MF src/.deps/closures.Tpo -c ../src/closures.c -o src/closures.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/tramp.lo -MD -MP -MF src/.deps/tramp.Tpo -c ../src/tramp.c -o src/tramp.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -Wall -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -fexceptions -MT src/arm/ffi.lo -MD -MP -MF src/arm/.deps/ffi.Tpo -c ../src/arm/ffi.c -o src/arm/ffi.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -MT src/arm/sysv.lo -MD -MP -MF src/arm/.deps/sysv.Tpo -c ../src/arm/sysv.S -o src/arm/sysv.o
-../src/closures.c:218:54: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  218 |   kt = vm_allocate (mach_task_self (), &config_page, PAGE_MAX_SIZE * 2,
-      |                                                      ^
-../src/closures.c:224:35: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  224 |   trampoline_page = config_page + PAGE_MAX_SIZE;
-      |                                   ^
-../src/closures.c:236:55: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  236 |   kt = vm_remap (mach_task_self (), &trampoline_page, PAGE_MAX_SIZE, 0x0,
-      |                                                       ^
-../src/arm/ffi.c:624:50: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  624 |   void **config = (void **)((uint8_t *)codeloc - PAGE_MAX_SIZE);
-      |                                                  ^
-../src/closures.c:241:54: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  241 |       vm_deallocate (mach_task_self (), config_page, PAGE_MAX_SIZE * 2);
-      |                                                      ^
-1 error generated.
-../src/closures.c:248:60: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  248 |       kt = vm_protect (mach_task_self (), trampoline_page, PAGE_MAX_SIZE,
-      |                                                            ^
-../src/closures.c:252:58: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  252 |           vm_deallocate (mach_task_self (), config_page, PAGE_MAX_SIZE * 2);
-      |                                                          ^
-../src/closures.c:259:23: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  259 |   table->free_count = FFI_TRAMPOLINE_COUNT;
-      |                       ^
-../src/closures.c:199:31: note: expanded from macro 'FFI_TRAMPOLINE_COUNT'
-  199 | #define FFI_TRAMPOLINE_COUNT (PAGE_MAX_SIZE / FFI_TRAMPOLINE_SIZE)
-      |                               ^
-../src/closures.c:264:13: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  264 |     calloc (FFI_TRAMPOLINE_COUNT, sizeof (ffi_trampoline_table_entry));
-      |             ^
-../src/closures.c:199:31: note: expanded from macro 'FFI_TRAMPOLINE_COUNT'
-  199 | #define FFI_TRAMPOLINE_COUNT (PAGE_MAX_SIZE / FFI_TRAMPOLINE_SIZE)
-      |                               ^
-../src/closures.c:295:57: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  295 |   vm_deallocate (mach_task_self (), table->config_page, PAGE_MAX_SIZE * 2);
-      |                                                         ^
-../src/closures.c:366:28: error: use of undeclared identifier 'PAGE_MAX_SIZE'
-  366 |   if (table->free_count == FFI_TRAMPOLINE_COUNT
-      |                            ^
-../src/closures.c:199:31: note: expanded from macro 'FFI_TRAMPOLINE_COUNT'
-  199 | #define FFI_TRAMPOLINE_COUNT (PAGE_MAX_SIZE / FFI_TRAMPOLINE_SIZE)
-      |                               ^
-10 errors generated.
-make[3]: *** [src/arm/ffi.lo] Error 1
-make[3]: *** Waiting for unfinished jobs....
-../src/arm/sysv.S:151:68: error: non-private labels cannot appear between .cfi_startproc / .cfi_endproc pairs
-.globl _ffi_call_SYSV; .private_extern _ffi_call_SYSV; .align 3; ; _ffi_call_SYSV:
-                                                                   ^
-../src/arm/sysv.S:141:2: error: previous .cfi_startproc was here
- .cfi_startproc
- ^
-../src/arm/sysv.S:424:8: error: expected absolute expression
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/closures.lo -MD -MP -MF src/.deps/closures.Tpo -c ../src/closures.c -o src/closures.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -MT src/arm/sysv.lo -MD -MP -MF src/arm/.deps/sysv.Tpo -c ../src/arm/sysv.S -o src/arm/sysv.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/arm/ffi.lo -MD -MP -MF src/arm/.deps/ffi.Tpo -c ../src/arm/ffi.c -o src/arm/ffi.o
+../src/arm/sysv.S:362:8: error: expected absolute expression
 .align PAGE_MAX_SHIFT
        ^
-../src/arm/sysv.S:426:7: error: unexpected token in '.rept' directive
-.rept PAGE_MAX_SIZE / 12
-      ^
-../src/arm/sysv.S:430:6: error: unmatched '.endr' directive
-.endr
-     ^
-make[3]: *** [src/closures.lo] Error 1
 make[3]: *** [src/arm/sysv.lo] Error 1
+make[3]: *** Waiting for unfinished jobs....
 make[2]: *** [all-recursive] Error 1
 make[1]: *** [all] Error 2
 make: *** [all-all] Error 2
