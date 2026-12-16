@@ -28,8 +28,8 @@ Generating generated-configure.sh
 (No custom hook found at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/jdk/make/closed/autoconf/custom-hook.m4)
 [4] configure (armv7s/iOS6.1, ZERO only)
 Running generated-configure.sh
-configure: Configuration created at Wed Dec 16 10:56:59 UTC 2026.
-configure: configure script generated at timestamp 1797418615.
+configure: Configuration created at Wed Dec 16 11:04:54 UTC 2026.
+configure: configure script generated at timestamp 1797419091.
 checking for basename... /usr/bin/basename
 checking for bash... /bin/bash
 checking for cat... /bin/cat
@@ -130,7 +130,7 @@ configure: WARNING: using cross tools not prefixed with host triplet
 checking pkg-config is at least version 0.9.0... yes
 checking for 7z... 7z
 checking for wget... wget
-checking headful support... include support for both headful and headless
+checking headful support... headless only
 checking whether to build JFR... false
 configure: Found potential Boot JDK using configure arguments
 checking for Boot JDK... /Users/runner/hostedtoolcache/Java_Temurin-Hotspot_jdk/8.0.514-1/x64/Contents/Home
