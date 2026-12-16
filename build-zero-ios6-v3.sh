@@ -121,11 +121,18 @@ grep -q '#undef ARM' "$AZ" && echo "  atomic_bsd_zero: #undef ARM ok" || echo " 
 # UseMembar: aarch32-port excludes its declaration via NOT_AARCH32(globals.hpp:555), but os.hpp/interfaceSupport/
 # safepoint/thread/jfrThreadSampler still reference bare UseMembar -> undeclared on aarch32. Redirect to pd_UseMembar
 # (defined true by globals_zero.hpp). None of these files contain pd_UseMembar already, so plain token replace is safe.
-for F in runtime/os.hpp runtime/interfaceSupport.hpp runtime/safepoint.cpp runtime/thread.cpp; do
-  fp="$JDK_SRC/hotspot/src/share/vm/$F"; [ -f "$fp.orig" ] || cp "$fp" "$fp.orig"
-  sed -i.bakUM 's/UseMembar/pd_UseMembar/g' "$fp"
-done
-grep -q 'pd_UseMembar' "$JDK_SRC/hotspot/src/share/vm/runtime/os.hpp" && echo "  UseMembar->pd_UseMembar patched" || echo "  WARN: UseMembar patch miss"
+# UseMembar: aarch32-port excludes its declaration via NOT_AARCH32(globals.hpp:555), but many use-sites across
+# share/vm + cpu/zero + os/bsd still reference bare UseMembar -> undeclared on aarch32. Redirect to pd_UseMembar
+# (defined true by globals_zero.hpp). Skip globals*.hpp (their product_pd/define_pd_global take UseMembar as an
+# identifier arg -> rewriting them would create pd_UseMembar/pd_pd_UseMembar and break the flag machinery).
+n=0
+while IFS= read -r f; do
+  if grep -q 'UseMembar' "$f"; then
+    [ -f "$f.orig" ] || cp "$f" "$f.orig"
+    sed -i.bakUM 's/UseMembar/pd_UseMembar/g' "$f"; n=$((n+1))
+  fi
+done < <(find "$JDK_SRC/hotspot/src" \( -name '*.cpp' -o -name '*.hpp' \) ! -name 'globals*.hpp')
+echo "  UseMembar->pd_UseMembar patched in $n files"
 # C: iOS SDK has no <sys/sdt.h> (DTrace). dtrace.make adds -DDTRACE_ENABLED -> dtrace.hpp includes sys/sdt.h. Disable.
 DTM="$JDK_SRC/hotspot/make/bsd/makefiles/dtrace.make"; [ -f "$DTM.orig" ] || cp "$DTM" "$DTM.orig"
 sed -i.bakC 's|^CFLAGS += -DDTRACE_ENABLED|#CFLAGS += -DDTRACE_ENABLED|' "$DTM"
