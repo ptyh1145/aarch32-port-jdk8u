@@ -40,11 +40,26 @@ alias_tbd libm       "$IOS_SDK/usr/lib/system/libsystem_m.tbd"
 alias_tbd libpthread "$IOS_SDK/usr/lib/libSystem.tbd"
 alias_tbd libdl      "$IOS_SDK/usr/lib/libSystem.tbd"
 
-echo "[1] CC/CXX wrappers (armv7s tag + A4-safe codegen + iOS sysroot)"
+echo "[1] normalizing CC/CXX wrappers (armv7s tag + A4 codegen + iOS sysroot; STRIP any injected -mmacosx-version-min)"
 WRAP="$JDK_SRC/build-ios6-wrap"; mkdir -p "$WRAP"
-printf '#!/bin/sh\nexec %s %s "$@"\n' "$CLANG"   "$ARCH_FLAGS" > "$WRAP/ios-cc"
-printf '#!/bin/sh\nexec %s %s "$@"\n' "$CLANGXX" "$ARCH_FLAGS" > "$WRAP/ios-cxx"
-chmod +x "$WRAP/ios-cc" "$WRAP/ios-cxx"
+mkwrap(){ local f="$1" comp="$2"; cat > "$f" <<EOF
+#!/bin/sh
+COMPILER='$comp'
+ARCHFLAGS='$ARCH_FLAGS'
+na=""
+for a in "\$@"; do
+  case "\$a" in
+    -mmacosx-version-min=*) continue ;;
+  esac
+  na="\$na \"\$a\""
+done
+eval exec "\$COMPILER" \$ARCHFLAGS "\$na"
+EOF
+chmod +x "$f"; }
+mkwrap "$WRAP/ios-cc"  "$CLANG"
+mkwrap "$WRAP/ios-cxx" "$CLANGXX"
+printf 'int main(void){return 0;}\n' > /tmp/nt.c
+"$WRAP/ios-cc" -mmacosx-version-min=11.0 /tmp/nt.c -o /tmp/nt.bin 2>/tmp/nt.err && echo "  wrapper strips macos-min: OK" || { echo "  wrapper selftest FAILED:"; head -6 /tmp/nt.err; }
 
 echo "[1.5] compiler smoke-test matrix (diagnose 'C compiler cannot create executables')"
 printf 'int main(void){return 0;}\n' > /tmp/ios6test.c
@@ -73,11 +88,30 @@ HM="$JDK_SRC/hotspot/make/bsd/makefiles/gcc.make"; [ -f "$HM.orig" ] || cp "$HM"
 sed -i.bak6 's/-mmacosx-version-min=\$(MACOSX_VERSION_MIN)/-miphoneos-version-min=6.0/' "$HM"
 grep -q 'miphoneos-version-min=6.0' "$HM" && echo "  hotspot macos->iphone version-min patched" || echo "  WARN: hotspot gcc.make patch not applied"
 
+echo "[2d] globalDefinitions_gcc.hpp: finite(f) -> isfinite(f) (run#9: iOS removed finite()=__IPHONE_NA; standard C99 isfinite available)"
+GD="$JDK_SRC/hotspot/src/share/vm/utilities/globalDefinitions_gcc.hpp"; [ -f "$GD.orig" ] || cp "$GD" "$GD.orig"
+sed -i.bak7 's/return finite(/return isfinite(/g' "$GD"
+grep -q 'return isfinite(f)' "$GD" && echo "  finite->isfinite patched ($(grep -c 'return isfinite(f)' "$GD") occurrences)" || echo "  WARN: finite patch not applied"
+
+echo "[2e] cross-build libffi (armv7/iOS6.1 static) — run#9: Zero hard-requires <ffi.h>; jdk8 finds it via PKG_CHECK_MODULES which grabbed HOST macOS libffi (x86_64, includes os/availability.h absent on iOS6.1)"
+LFP="$JDK_SRC/build-libffi"; rm -rf "$LFP"; mkdir -p "$LFP"
+LFS=/tmp/libffi-src; rm -rf "$LFS"
+curl -fsSL https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz -o /tmp/libffi.tgz && tar xzf /tmp/libffi.tgz -C /tmp && mv /tmp/libffi-3.4.6 "$LFS"
+[ -x "$LFS/configure" ] && echo "  libffi source + prebuilt configure ready" || { echo "  FATAL: libffi tarball/configure missing"; exit 1; }
+( cd "$LFS" && \
+  CC="$WRAP/ios-cc" CXX="$WRAP/ios-cxx" \
+  ./configure --host=arm-apple-darwin --build=x86_64-apple-darwin \
+    --prefix="$LFP" --enable-static --disable-shared --disable-multilib --disable-docs \
+    CFLAGS="-arch armv7s -miphoneos-version-min=6.0 -isysroot $IOS_SDK -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16" && \
+  make -j4 && make install ) || { echo "  FATAL: libffi build failed"; exit 1; }
+[ -f "$LFP/lib/libffi.a" ] && [ -f "$LFP/lib/pkgconfig/libffi.pc" ] && echo "  libffi OK: $(ls -la "$LFP"/lib/libffi.a | awk '{print $5}')B, arch: $(lipo -info "$LFP"/lib/libffi.a 2>&1 | tr -d '\n')" || { echo "  FATAL: libffi artifacts missing"; exit 1; }
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
-echo "[4] configure (armv7s/iOS6.1, ZERO only)"
+echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 libffi, hide host libffi)"
 ( cd "$JDK_SRC" && CC="$WRAP/ios-cc" CXX="$WRAP/ios-cxx" BUILD_CC=cc BUILD_LD=cc \
+  PKG_CONFIG_LIBDIR="$LFP/lib/pkgconfig" PKG_CONFIG_PATH="$LFP/lib/pkgconfig" \
   bash ./configure \
     --openjdk-target="$TARGET_TRIPLE" \
     --with-sys-root="$IOS_SDK" \
