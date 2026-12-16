@@ -1,6 +1,6 @@
 status=failure
-commit=91d13575ec1ec59521b88581352025b440f09dbc
-run=49582085774
-run_url=https://github.com/ptyh1145/aarch32-port-jdk8u/actions/runs/49582085774
-time=2026-12-15T16:34:52Z
+commit=30565764b482aabebb8ab890ad17e9c97d61aff7
+run=49592150047
+run_url=https://github.com/ptyh1145/aarch32-port-jdk8u/actions/runs/49592150047
+time=2026-12-16T10:45:54Z
 xcode=Xcode 16.4

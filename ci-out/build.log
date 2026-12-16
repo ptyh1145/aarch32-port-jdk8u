@@ -1,6 +1,37 @@
 [0] sanity
   SDK armv7 slice: OK
 [1] CC/CXX wrappers (armv7s tag + A4-safe codegen + iOS sysroot)
+[1.5] compiler smoke-test matrix (diagnose 'C compiler cannot create executables')
+--- compile-only ---
+  OK
+--- link-minimal ---
+  FAIL:
+ld: malformed file
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd:3:24: error: unknown platform
+platform:              (null)
+                       ^~~~~~
+ file '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd'
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+--- link-withUndef ---
+  FAIL:
+ld: malformed file
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd:3:24: error: unknown platform
+platform:              (null)
+                       ^~~~~~
+ file '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd'
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+--- link-full ---
+  FAIL:
+ld: malformed file
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd:3:24: error: unknown platform
+platform:              (null)
+                       ^~~~~~
+ file '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd'
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+--- link-minimal-macosx-sdk ---
+  FAIL:
+ld: library not found for -lSystem
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
 [2] patch macOS version-min -> iOS (flags.m4:670-677 + platform.m4:358 libjli); backup once
   patched
 [3] autogen (jdk8u: script lives in common/autoconf/, not repo root)
@@ -9,8 +40,8 @@ Generating generated-configure.sh
 (No custom hook found at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/jdk/make/closed/autoconf/custom-hook.m4)
 [4] configure (armv7s/iOS6.1, ZERO only)
 Running generated-configure.sh
-configure: Configuration created at Tue Dec 15 16:34:42 UTC 2026.
-configure: configure script generated at timestamp 1797352477.
+configure: Configuration created at Wed Dec 16 10:45:43 UTC 2026.
+configure: configure script generated at timestamp 1797417934.
 checking for basename... /usr/bin/basename
 checking for bash... /bin/bash
 checking for cat... /bin/cat
