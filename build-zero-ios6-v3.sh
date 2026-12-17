@@ -183,6 +183,20 @@ echo "[2j] link round1 (run 50036845005: _NSGetEnviron C++-mangled) — ALL VM S
 sed -i.bakD9 's|extern char \*\*\*_NSGetEnviron(void);|extern "C" { extern char ***_NSGetEnviron(void); }|' "$OB"
 grep -q 'extern "C" { extern char \*\*\*_NSGetEnviron' "$OB" && echo "  _NSGetEnviron extern C fixed" || echo "  WARN: NSGetEnviron miss"
 
+echo "[2k] jdk natives round1 (run 50050528152: jvm.cfg passed; crt_externs.h in jdk natives)"
+# iOS has _NSGetEnviron() in libSystem but no crt_externs.h — declare manually (plain C here, no mangling)
+for F in jdk/src/solaris/native/java/lang/ProcessEnvironment_md.c \
+         jdk/src/solaris/native/java/lang/childproc.h \
+         jdk/src/macosx/bin/java_md_macosx.h; do
+  T="$JDK_SRC/$F"
+  if [ -f "$T" ]; then
+    sed -i.bakCK 's|#include <crt_externs.h>|#ifdef OS_IOS\nextern char ***_NSGetEnviron(void);\n#else\n#include <crt_externs.h>\n#endif|' "$T"
+    grep -q 'extern char \*\*\*_NSGetEnviron' "$T" && echo "  patched: $F" || echo "  WARN: no crt_externs in $F"
+  else
+    echo "  WARN: missing $T"
+  fi
+done
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
