@@ -349,6 +349,15 @@ void* JLI_GetJavaVMInstance() { return NULL; }
 EOF
 grep -q 'iOS stub for the macOS launcher' "$JMD" && echo "  java_md_macosx.c stubbed for iOS" || echo "  WARN: md stub write failed"
 
+echo "[2o] skip macosx-only native libs on iOS (run 50070112836: libAppleScriptEngine Cocoa/JavaNativeFoundation)"
+# PlatformLibraries.gmk's macosx blocks are ALL Cocoa-only (AppleScriptEngine, osxapp, libosx:
+# com/apple/eio, apple/security, apple/launcher). None exist on iOS and nothing we run needs them
+# (--disable-headful drops AWT; MC never invokes com.apple.eio/security providers).
+# libjli's macosx block lives in CoreLibraries.gmk and is NOT touched.
+export OS_IOS_SKIP=1
+sed -i.bakO 's|ifeq ($(OPENJDK_TARGET_OS), macosx)|ifeq ($(OPENJDK_TARGET_OS)$(OS_IOS_SKIP), macosx)|' "$JDK_SRC/jdk/make/lib/PlatformLibraries.gmk"
+grep -q 'OS_IOS_SKIP' "$JDK_SRC/jdk/make/lib/PlatformLibraries.gmk" && echo "  PlatformLibraries macosx blocks gated" || echo "  WARN: gate miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
