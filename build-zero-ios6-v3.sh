@@ -178,6 +178,7 @@ sed -i.bakD8 's|  \*network_interfaces = ret;|  *network_interfaces = ret;\n#end
 grep -q 'network_interfaces = NULL' "$OP" && echo "  os_perf_bsd net headers+network_utilization guarded" || echo "  WARN: os_perf r3 miss"
 
 echo "[2j] link round1 (run 50036845005: _NSGetEnviron C++-mangled) — ALL VM SOURCES COMPILED, linking libjvm.dylib"
+# jvm.cfg: jdk/src/macosx/bin/zero/jvm.cfg committed directly to repo (paths-filter commits need a script touch to trigger CI)
 # C++ file mangled the name; tbd exports C symbol __NSGetEnviron -> add extern "C"
 sed -i.bakD9 's|extern char \*\*\*_NSGetEnviron(void);|extern "C" { extern char ***_NSGetEnviron(void); }|' "$OB"
 grep -q 'extern "C" { extern char \*\*\*_NSGetEnviron' "$OB" && echo "  _NSGetEnviron extern C fixed" || echo "  WARN: NSGetEnviron miss"
