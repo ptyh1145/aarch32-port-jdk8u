@@ -1,3 +1,6 @@
+ifeq ($(OS_IOS_SKIP),1)
+else
+
 #
 # Copyright (c) 2011, 2013, Oracle and/or its affiliates. All rights reserved.
 # DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
@@ -259,3 +262,5 @@ ifneq ($(filter jsoundds, $(EXTRA_SOUND_JNI_LIBS)), )
   BUILD_LIBRARIES += $(BUILD_LIBJSOUNDDS)
 
 endif
+
+endif # OS_IOS_SKIP: skip libjsound entirely on iOS (no CoreAudio/CoreMIDI; MC uses OpenAL via LWJGL)
