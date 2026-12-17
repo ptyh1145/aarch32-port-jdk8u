@@ -370,6 +370,49 @@ sed -i.bakP14 's|typedef unsigned short g_network_address_get_port_func();|typed
 sed -i.bakP15 's|typedef void g_strfreev_func();|typedef void g_strfreev_func(char**);|' "$DPS"
 grep -q 'g_proxy_resolver_lookup_func(void' "$DPS" && echo "  DefaultProxySelector typedefs prototyped" || echo "  WARN: typedef patch miss"
 
+echo "[2q] libnet round2 (run 50078510901: ICMP headers absent from iOS 6.1 SDK)"
+# Inet4/Inet6AddressImpl.c (isReachable) need <netinet/ip_icmp.h> and <netinet/icmp6.h>;
+# iOS 6.1 SDK ships neither. Provide minimal, layout-compatible definitions
+# (only type/code/cksum/id/seq/data are used; on-device raw ICMP may be denied
+#  and isReachable then throws per JDK's own error path - acceptable).
+mkdir -p "$IOS_SDK/usr/include/netinet"
+cat > "$IOS_SDK/usr/include/netinet/ip_icmp.h" <<'EOF'
+/* minimal stand-in for the BSD header missing from iPhoneOS6.1.sdk */
+#ifndef _NETINET_IP_ICMP_H_
+#define _NETINET_IP_ICMP_H_
+#include <sys/types.h>
+#define ICMP_ECHO       8
+#define ICMP_ECHOREPLY  0
+#define ICMP_MINLEN     8
+struct icmp {
+    u_char  icmp_type;
+    u_char  icmp_code;
+    u_short icmp_cksum;
+    u_short icmp_id;
+    u_short icmp_seq;
+    u_char  icmp_data[28];
+};
+#endif
+EOF
+cat > "$IOS_SDK/usr/include/netinet/icmp6.h" <<'EOF'
+/* minimal stand-in for RFC3542 header missing from iPhoneOS6.1.sdk */
+#ifndef _NETINET_ICMP6_H_
+#define _NETINET_ICMP6_H_
+#include <sys/types.h>
+#define ICMP6_ECHO_REQUEST 128
+#define ICMP6_ECHO_REPLY   129
+struct icmp6_hdr {
+    u_int8_t  icmp6_type;
+    u_int8_t  icmp6_code;
+    u_int16_t icmp6_cksum;
+    u_int16_t icmp6_id;
+    u_int16_t icmp6_seq;
+    u_int32_t icmp6_body;
+};
+#endif
+EOF
+[ -f "$IOS_SDK/usr/include/netinet/ip_icmp.h" ] && echo "  icmp headers provided" || echo "  WARN: icmp header write failed"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
