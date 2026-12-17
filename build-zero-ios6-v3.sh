@@ -207,6 +207,43 @@ JUH="$JDK_SRC/jdk/src/share/native/common/jni_util.h"
 sed -i.bakL2 's|void initializeEncoding();|void initializeEncoding(JNIEnv *env);|' "$JUH"
 grep -q 'initializeEncoding(JNIEnv \*env);' "$JUH" && echo "  jni_util.h decl fixed" || echo "  WARN: jni_util decl miss"
 
+echo "[2m] jdk natives round3 (run 50056774405: java_props_macosx.c CF/objc header storm)"
+# The stripped iOS SDK has no CoreFoundation framework headers -> CF resolves to HOST macOS SDK ->
+# macOS Foundation NSObject.h -> objc/NSObject.h missing on iOS. The file is macOS-only (all five
+# functions are called from java_props_md.c under #ifdef MACOSX only). Replace with a CF-free stub.
+JPM="$JDK_SRC/jdk/src/solaris/native/java/lang/java_props_macosx.c"
+[ -f "$JPM.orig" ] || cp "$JPM" "$JPM.orig"
+cat > "$JPM" <<'EOF'
+/* iOS stub: macOS CoreFoundation/objc not usable; all callers are #ifdef MACOSX branches
+   in java_props_md.c which provide non-MACOSX fallbacks we mirror here. */
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <pwd.h>
+#include <sys/utsname.h>
+#include "java_props.h"
+
+char *getPosixLocale(int cat) { return NULL; }
+char *setupMacOSXLocale(int cat) { return NULL; }
+int isInAquaSession() { return 0; }
+
+void setOSNameAndVersion(java_props_t *sprops) {
+    struct utsname u;
+    memset(&u, 0, sizeof(u));
+    uname(&u);
+    sprops->os_name = strdup("iOS");
+    sprops->os_version = strdup(u.release[0] ? u.release : "6.1");
+}
+
+void setUserHome(java_props_t *sprops) {
+    struct passwd *pw = getpwuid(getuid());
+    sprops->user_home = pw ? strdup(pw->pw_dir) : NULL;
+}
+
+void setProxyProperties(java_props_t *sprops) { }
+EOF
+grep -q 'iOS stub' "$JPM" && echo "  java_props_macosx.c stubbed for iOS" || echo "  WARN: stub write failed"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
