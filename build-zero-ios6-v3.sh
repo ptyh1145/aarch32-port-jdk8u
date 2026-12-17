@@ -452,6 +452,45 @@ echo "[2t] libkrb5 round (run 50111942030: osxkrb5 pulls -framework Kerberos, ab
 sed -i.bakP20 's|else ifeq ($(OPENJDK_TARGET_OS), macosx)|else ifeq ($(OPENJDK_TARGET_OS)$(OS_IOS_SKIP), macosx)|' "$JDK_SRC/jdk/make/lib/SecurityLibraries.gmk"
 grep -q 'OS_IOS_SKIP' "$JDK_SRC/jdk/make/lib/SecurityLibraries.gmk" && echo "  libkrb5 osxkrb5 gated (sun.security.krb5 falls back to pure-Java)" || echo "  WARN: krb5 gate miss"
 
+echo "[2u] libmanagement round (run 50121319417: sys/proc_info.h + libproc.h absent on iOS)"
+# OperatingSystemImpl.c (getOpenFileDescriptorCount0) uses proc_pidinfo/proc_bsdinfo.
+# iOS 6.1 SDK lacks both headers; proc_pidinfo not needed at runtime by MC -> stub headers
+# with minimal decls; stub proc_pidinfo returns 0 so the MXBean call errors gracefully.
+mkdir -p "$IOS_SDK/usr/include/sys" "$IOS_SDK/usr/include"
+cat > "$IOS_SDK/usr/include/sys/proc_info.h" <<'EOF'
+/* minimal stand-in missing from iPhoneOS6.1.sdk */
+#ifndef _SYS_PROC_INFO_H_STUB_
+#define _SYS_PROC_INFO_H_STUB_
+#include <sys/types.h>
+#define PROC_PIDLISTFDS      2
+#define PROC_PIDTBSDINFO     3
+#define PROC_PIDTBSDINFO_SIZE (sizeof(struct proc_bsdinfo))
+struct proc_bsdinfo {
+    uint32_t pbi_flags;
+    uint32_t pbi_status;
+    uint32_t pbi_xstatus;
+    uint32_t pbi_pid;
+    uint32_t pbi_ppid;
+    uint32_t pbi_rfu[11];
+    int32_t  pbi_nfiles;
+};
+struct proc_fdinfo {
+    int32_t  proc_fd;
+    uint32_t proc_fdtype;
+};
+int proc_pidinfo(int pid, int flavor, unsigned long long arg, void *buffer, int buffersize);
+#endif
+EOF
+cat > "$IOS_SDK/usr/include/libproc.h" <<'EOF'
+/* minimal stand-in missing from iPhoneOS6.1.sdk */
+#ifndef _LIBPROC_H_STUB_
+#define _LIBPROC_H_STUB_
+#include <sys/proc_info.h>
+int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
+#endif
+EOF
+[ -f "$IOS_SDK/usr/include/sys/proc_info.h" ] && echo "  proc_info/libproc stubs provided" || echo "  WARN: stub write failed"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
