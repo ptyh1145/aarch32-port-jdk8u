@@ -1,3 +1,6 @@
+ifeq ($(OS_IOS_SKIP),1)
+else
+
 #
 # Copyright (c) 2011, 2018, Oracle and/or its affiliates. All rights reserved.
 # DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
@@ -1502,3 +1505,5 @@ ifeq ($(OPENJDK_TARGET_OS), macosx)
   #$(BUILD_LIBOSXUI): $(BUILD_LIBJAVA)
 
 endif
+
+endif # OS_IOS_SKIP skip whole AWT natives on iOS
