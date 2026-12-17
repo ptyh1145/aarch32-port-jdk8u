@@ -491,6 +491,11 @@ int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
 EOF
 [ -f "$IOS_SDK/usr/include/sys/proc_info.h" ] && echo "  proc_info/libproc stubs provided" || echo "  WARN: stub write failed"
 
+echo "[2v] libawt round2 (run 50137061330: mlib fptr K&R empty-param typedef)"
+# awt_ImagingLib.h: mlib_status (*fptr)() -> variadic (all call sites pass pointer args first)
+sed -i.bakP21 's|mlib_status (\*fptr)();|mlib_status (*fptr)(void *, ...);|' "$JDK_SRC/jdk/src/share/native/sun/awt/medialib/awt_ImagingLib.h"
+grep -q 'fptr)(void \*, ...)' "$JDK_SRC/jdk/src/share/native/sun/awt/medialib/awt_ImagingLib.h" && echo "  mlib fptr variadic fixed" || echo "  WARN: fptr patch miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
