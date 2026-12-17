@@ -358,6 +358,18 @@ export OS_IOS_SKIP=1
 sed -i.bakO 's|ifeq ($(OPENJDK_TARGET_OS), macosx)|ifeq ($(OPENJDK_TARGET_OS)$(OS_IOS_SKIP), macosx)|' "$JDK_SRC/jdk/make/lib/PlatformLibraries.gmk"
 grep -q 'OS_IOS_SKIP' "$JDK_SRC/jdk/make/lib/PlatformLibraries.gmk" && echo "  PlatformLibraries macosx blocks gated" || echo "  WARN: gate miss"
 
+echo "[2p] libnet round (run 50074356297: DefaultProxySelector K&R fn-pointer typedefs)"
+# GLib g_io proxy path is dead code on iOS (dlsym'd at runtime, never resolved) but clang17
+# now rejects calling zero-arg typedef pointers with args. Give typedefs real prototypes.
+DPS="$JDK_SRC/jdk/src/solaris/native/sun/net/spi/DefaultProxySelector.c"
+sed -i.bakP10 's|typedef void  g_type_init_func ();|typedef void  g_type_init_func (void);|' "$DPS"
+sed -i.bakP11 's|typedef char\*\* g_proxy_resolver_lookup_func();|typedef char** g_proxy_resolver_lookup_func(void*, const char*, void*, void**);|' "$DPS"
+sed -i.bakP12 's|typedef GSocketConnectable\* g_network_address_parse_uri_func();|typedef GSocketConnectable* g_network_address_parse_uri_func(const char*, unsigned, void**);|' "$DPS"
+sed -i.bakP13 's|typedef const char\* g_network_address_get_hostname_func();|typedef const char* g_network_address_get_hostname_func(void*);|' "$DPS"
+sed -i.bakP14 's|typedef unsigned short g_network_address_get_port_func();|typedef unsigned short g_network_address_get_port_func(void*);|' "$DPS"
+sed -i.bakP15 's|typedef void g_strfreev_func();|typedef void g_strfreev_func(char**);|' "$DPS"
+grep -q 'g_proxy_resolver_lookup_func(void' "$DPS" && echo "  DefaultProxySelector typedefs prototyped" || echo "  WARN: typedef patch miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
