@@ -467,6 +467,22 @@ CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
 echo "  CONF=$CONF (override CONF=...)"
 ( cd "$JDK_SRC" && make CONF="$CONF" images CONF_CHECK=skip )
 
+echo "[5b] retag armv7s -> armv7 (device dyld enforces CPU subtype; codegen is already A4-safe)"
+# 32-bit Mach-O header: cputype @4, cpusubtype @8. cputype 0c000000 = ARM; subtype
+# 0b000000 = ARM_V7S -> patch to 09000000 = ARM_V7. Applies to all dylibs + executables
+# in the produced images; without this, dlopen/exec on A4 fails with "Bad CPU".
+RETAGGED=0
+for B in $(find "$JDK_SRC/build" -type f \( -name '*.dylib' -o -name 'java' -o -name 'jspawnhelper' \) 2>/dev/null); do
+  CPU=$(dd if="$B" bs=1 skip=4 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  SUB=$(dd if="$B" bs=1 skip=8 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  if [ "$CPU" = "0c000000" ] && [ "$SUB" = "0b000000" ]; then
+    printf '\x09\x00\x00\x00' | dd of="$B" bs=1 seek=8 count=4 conv=notrunc 2>/dev/null
+    echo "  retag $(basename "$B") -> armv7"
+    RETAGGED=$((RETAGGED+1))
+  fi
+done
+echo "  retagged: $RETAGGED files"
+
 echo "[6] verify (libs + Mach-O tag + NEON leak check for A4)"
 for L in $(find "$JDK_SRC/build" \( -name 'libjvm.dylib' -o -name 'libjli.dylib' -o -name 'libjava.dylib' -o -name 'libzip.dylib' -o -name 'libnio.dylib' -o -name 'libverify.dylib' \) 2>/dev/null); do
   echo "  $L"; file "$L" | sed 's/^/    /'; otool -l "$L" | grep -A3 -E 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION' | sed 's/^/    /' || true
