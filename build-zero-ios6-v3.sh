@@ -268,7 +268,7 @@ static InvocationFunctions ifn_storage;
 static jboolean ifn_loaded = JNI_FALSE;
 
 const char *GetExecName() { return exec_name; }
-void SetExecname(char **argv) { if (argv && argv[0]) exec_name = argv[0]; }
+const char *SetExecname(char **argv) { if (argv && argv[0]) exec_name = argv[0]; return exec_name; }
 const char *GetArchPath(int nbits) { return "aarch32"; }
 
 jboolean LoadJavaVM(const char *jvmpath, InvocationFunctions *ifn) {
@@ -281,16 +281,15 @@ jboolean LoadJavaVM(const char *jvmpath, InvocationFunctions *ifn) {
     return JNI_TRUE;
 }
 
-jint CreateExecutionEnvironment(int *pargc, char ***pargv,
+void CreateExecutionEnvironment(int *pargc, char ***pargv,
                                 char jrepath[], jint so_jrepath,
                                 char jvmpath[], jint so_jvmpath,
                                 char jvmcfg[], jint so_jvmcfg) {
     const char *home = getenv("JAVA_HOME");
-    if (!home) { JLI_ReportErrorMessage("JAVA_HOME not set for iOS launcher"); return 1; }
+    if (!home) { JLI_ReportErrorMessage("JAVA_HOME not set for iOS launcher"); exit(1); }
     snprintf(jrepath, so_jrepath, "%s", home);
     snprintf(jvmpath, so_jvmpath, "%s/lib/server/libjvm.dylib", home);
     snprintf(jvmcfg, so_jvmcfg, "%s/lib/jvm.cfg", home);
-    return 0;
 }
 
 jboolean GetJREPath(char *path, jint pathsize, const char *arch, jboolean speculative) {
@@ -300,18 +299,14 @@ jboolean GetJREPath(char *path, jint pathsize, const char *arch, jboolean specul
     return JNI_TRUE;
 }
 
-jboolean GetJVMPath(const char *jrepath, const char *jvmtype, char *jvmpath, jint jvmpathsize, const char *arch) {
+jboolean GetJVMPath(const char *jrepath, const char *jvmtype, char *jvmpath, jint jvmpathsize, const char *arch, int bitsWanted) {
     snprintf(jvmpath, jvmpathsize, "%s/lib/server/libjvm.dylib", jrepath);
     return JNI_TRUE;
 }
 
-/* java.c (share/bin) provides ContinueInNewThread + JavaMain; this stub only
- * supplies the platform hooks. ContinueInNewThread0: plain in-thread call is
- * fine for us (the embedding shell already runs on a background thread). */
-extern int ContinueInNewThread(InvocationFunctions* ifn, jlong threadStackSize,
-                               int argc, char **argv, int mode, char *what, jint ret);
-extern int ContinueInNewThread0(int (JNICALL *continuation)(void *), jlong stack_size, void *args);
-
+/* java.c (share/bin) provides ContinueInNewThread + JavaMain + declarations in java.h;
+ * this stub only supplies the platform hooks. ContinueInNewThread0: plain in-thread
+ * call is fine for us (the embedding shell already runs on a background thread). */
 int JVMInit(InvocationFunctions* ifn, jlong threadStackSize,
             int argc, char **argv, int mode, char *what, jint ret) {
     return ContinueInNewThread(ifn, threadStackSize, argc, argv, mode, what, ret);
@@ -323,11 +318,11 @@ void PostJVMInit(JNIEnv *env, jstring mainClass, JavaVM *vm) { }
 
 /* JNI entry points exported by the macOS libjli */
 jint JNI_GetDefaultJavaVMInitArgs(void *args) {
-    if (!ifn_loaded) return JNI_ELOADLIB;
+    if (!ifn_loaded) return JNI_ERR;
     return ifn_storage.GetDefaultJavaVMInitArgs(args);
 }
 jint JNI_CreateJavaVM(JavaVM **pvm, void **penv, void *args) {
-    if (!ifn_loaded) return JNI_ELOADLIB;
+    if (!ifn_loaded) return JNI_ERR;
     return ifn_storage.CreateJavaVM(pvm, penv, args);
 }
 jint JNI_GetCreatedJavaVMs(JavaVM **vmBuf, jsize bufLen, jsize *nVMs) {
@@ -345,11 +340,11 @@ void* SplashProcAddress(const char* name) { return NULL; }
 void SplashFreeLibrary() { }
 void SetJavaLauncherPlatformProps() { }
 jboolean ServerClassMachine() { return JNI_FALSE; }
-long CounterGet() { return 0; }
+int64_t CounterGet() { return 0; }
 void SetXDockArgForAWT(const char *arg) { }
 void SetMainClassForAWT(JNIEnv *env, jclass mainClass) { }
 int SetXStartOnFirstThreadArg() { return 0; }
-int ProcessPlatformOption(const char* arg) { return 0; }
+jboolean ProcessPlatformOption(const char* arg) { return JNI_FALSE; }
 void* JLI_GetJavaVMInstance() { return NULL; }
 EOF
 grep -q 'iOS stub for the macOS launcher' "$JMD" && echo "  java_md_macosx.c stubbed for iOS" || echo "  WARN: md stub write failed"
