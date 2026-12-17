@@ -413,6 +413,32 @@ struct icmp6_hdr {
 EOF
 [ -f "$IOS_SDK/usr/include/netinet/ip_icmp.h" ] && echo "  icmp headers provided" || echo "  WARN: icmp header write failed"
 
+echo "[2r] libnet round3 (run 50083826310: net/if_arp.h + netinet/in_var.h)"
+# NetworkInterface.c: in6_var.h include is vestigial (no symbols used; sockaddr_in6 comes from in.h)
+NI="$JDK_SRC/jdk/src/solaris/native/java/net/NetworkInterface.c"
+sed -i.bakP16 's|#include <netinet/in6_var.h>||' "$NI"
+grep -q 'include <netinet/in6_var.h>' "$NI" && echo "  WARN: in6_var include still present" || echo "  in6_var include removed"
+# net/if_arp.h absent from iOS SDK; the arpreq/SIOCGARP block is Solaris-only but the
+# include is unconditional -> provide a minimal header.
+cat > "$IOS_SDK/usr/include/net/if_arp.h" <<'EOF'
+/* minimal stand-in missing from iPhoneOS6.1.sdk */
+#ifndef _NET_IF_ARP_H_
+#define _NET_IF_ARP_H_
+#include <sys/types.h>
+#include <sys/socket.h>
+#define ATF_PUBL 0x10
+#ifndef SIOCGARP
+#define SIOCGARP _IOWR('i', 56, struct arpreq)
+#endif
+struct arpreq {
+    struct sockaddr arp_pa;
+    struct sockaddr arp_ha;
+    int arp_flags;
+};
+#endif
+EOF
+[ -f "$IOS_SDK/usr/include/net/if_arp.h" ] && echo "  if_arp.h provided" || echo "  WARN: if_arp write failed"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
