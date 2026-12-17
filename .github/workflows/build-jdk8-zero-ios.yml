@@ -113,7 +113,7 @@ jobs:
           else echo "(no log)" > ci-out/build.log; fi
           STATUS=failure
           LIB=$(find build -name libjvm.dylib 2>/dev/null | head -1)
-          [ -n "$LIB" ] && { STATUS=success; gzip -9 -c "$LIB" > ci-out/libjvm.dylib.gz; file "$LIB" > ci-out/artifact-info.txt 2>&1; }
+          [ -n "$LIB" ] && { gzip -9 -c "$LIB" > ci-out/libjvm.dylib.gz; file "$LIB" > ci-out/artifact-info.txt 2>&1; }
           RT=$(find build -name rt.jar 2>/dev/null | head -1)
           [ -n "$RT" ] && [ -n "$LIB" ] && STATUS=success
           if [ -n "$RT" ]; then

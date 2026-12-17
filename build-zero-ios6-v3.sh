@@ -203,6 +203,9 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     "$@" )
 
 echo "[5] build FULL images (jdk+hotspot: langtools/corba/jaxp/jaxws/nashorn/jdk -> j2re-image with rt.jar)"
+# BSD awk on macOS runner dies in jaxp Encodings.properties (ISO-8859-1 names) under UTF-8 locale:
+#   /usr/bin/awk: towc: multibyte conversion failure -> force C locale (byte semantics)
+export LANG=C LC_ALL=C
 CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
 echo "  CONF=$CONF (override CONF=...)"
 ( cd "$JDK_SRC" && make CONF="$CONF" images CONF_CHECK=skip )
