@@ -202,15 +202,23 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     --with-extra-ldflags="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK $IOS61_UNDEF" \
     "$@" )
 
-echo "[5] build HotSpot only (no freetype/X)"
+echo "[5] build FULL images (jdk+hotspot: langtools/corba/jaxp/jaxws/nashorn/jdk -> j2re-image with rt.jar)"
 CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
 echo "  CONF=$CONF (override CONF=...)"
-( cd "$JDK_SRC" && make CONF="$CONF" hotspot )
+( cd "$JDK_SRC" && make CONF="$CONF" images CONF_CHECK=skip )
 
-echo "[6] verify"
-for L in $(find "$JDK_SRC/build" \( -name 'libjvm.dylib' -o -name 'libjli.dylib' \) 2>/dev/null); do
-  echo "  $L"; file "$L"; otool -l "$L" | grep -A3 -E 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION' || true
+echo "[6] verify (libs + Mach-O tag + NEON leak check for A4)"
+for L in $(find "$JDK_SRC/build" \( -name 'libjvm.dylib' -o -name 'libjli.dylib' -o -name 'libjava.dylib' -o -name 'libzip.dylib' -o -name 'libnio.dylib' -o -name 'libverify.dylib' \) 2>/dev/null); do
+  echo "  $L"; file "$L" | sed 's/^/    /'; otool -l "$L" | grep -A3 -E 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION' | sed 's/^/    /' || true
 done
-echo "NOTE: hotspot make/bsd may still inject -arch x86_64/universal -> if so, patch ABS_OS_MAKEFILE arch to armv7s."
-echo "NOTE: armv7s TAG is validated — your working astral-tund-ios6 is CPU_SUBTYPE_ARM_V7S and runs on A4."
-echo "NOTE: still verify codegen leaked no VFPv4/NEON: objdump -d libjvm.dylib | grep -Ei 'vmls|vmla|vfma|vdiv|vld1|vst1|neon' -> expect empty (A4-safe)."
+RT=$(find "$JDK_SRC/build" -name 'rt.jar' 2>/dev/null | head -1)
+[ -n "$RT" ] && echo "  rt.jar: $RT ($(du -h "$RT" | cut -f1))" || echo "  WARN: rt.jar not produced"
+IMG=$(find "$JDK_SRC/build" -type d -name 'j2re-image' 2>/dev/null | head -1)
+[ -n "$IMG" ] && echo "  JRE image: $IMG"
+LIBJV=$(find "$JDK_SRC/build" -name 'libjvm.dylib' 2>/dev/null | head -1)
+if [ -n "$LIBJV" ]; then
+  echo "  NEON/VFPv4 leak check (A4-safe, expect 0 hits):"
+  NH=$(objdump -d "$LIBJV" 2>/dev/null | grep -Eic 'vmls|vmla|vfma|vdiv|vld1|vst1' || true)
+  echo "    neon-hits=$NH"
+fi
+echo "NOTE: armv7s TAG validated — CPU_SUBTYPE_ARM_V7S runs on A4."

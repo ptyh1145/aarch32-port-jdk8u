@@ -24,7 +24,7 @@ jobs:
     # macos-14-arm64 gets cancelled in this account; use Intel (proven in AstralGame).
     # Runner Xcode is 15/16 (arm64-only SDKs) -> armv7s/iOS6 comes from our own SDK.
     runs-on: macos-15-intel
-    timeout-minutes: 90   # jdk8 hotspot-only build is heavy
+    timeout-minutes: 150   # full images (jdk+langtools+corba+...+nashorn) on 3-core Intel runner
 
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +78,12 @@ jobs:
           if [ -n "$LIB" ]; then file "$LIB"; lipo -info "$LIB";
             otool -l "$LIB" | grep -A3 -E 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION' || true;
           else echo "no libjvm.dylib"; fi
+          for N in libjava libzip libnio libverify libjli; do
+            X=$(find build -name "$N.dylib" 2>/dev/null | head -1)
+            [ -n "$X" ] && file "$X" || echo "no $N.dylib"
+          done
+          RT=$(find build -name rt.jar 2>/dev/null | head -1)
+          [ -n "$RT" ] && du -h "$RT" || echo "no rt.jar"
 
       - name: Upload artifact
         if: always()
@@ -87,6 +93,10 @@ jobs:
           path: |
             build/**/libjvm.dylib
             build/**/libjli.dylib
+            build/**/libjava.dylib
+            build/**/libzip.dylib
+            build/**/libnio.dylib
+            build/**/libverify.dylib
           if-no-files-found: warn
 
       # No-token log reading: push results back to ci-out/ (read via raw.githubusercontent).
@@ -104,6 +114,16 @@ jobs:
           STATUS=failure
           LIB=$(find build -name libjvm.dylib 2>/dev/null | head -1)
           [ -n "$LIB" ] && { STATUS=success; gzip -9 -c "$LIB" > ci-out/libjvm.dylib.gz; file "$LIB" > ci-out/artifact-info.txt 2>&1; }
+          RT=$(find build -name rt.jar 2>/dev/null | head -1)
+          [ -n "$RT" ] && [ -n "$LIB" ] && STATUS=success
+          if [ -n "$RT" ]; then
+            gzip -9 -c "$RT" > ci-out/rt.jar.gz; du -h "$RT" > ci-out/rt-info.txt
+          else echo "(no rt.jar)" > ci-out/rt-info.txt; fi
+          IMG=$(find build -type d -name 'j2re-image' 2>/dev/null | head -1)
+          if [ -n "$IMG" ]; then
+            tar -czf ci-out/jre-ios6-armv7s.tar.gz -C "$(dirname "$IMG")" "$(basename "$IMG")"
+            du -h ci-out/jre-ios6-armv7s.tar.gz
+          fi
           { echo "status=$STATUS"; echo "commit=$GITHUB_SHA"; echo "run=$GITHUB_RUN_ID";
             echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID";
             echo "time=$(date -u +%FT%TZ)"; echo "xcode=$(xcodebuild -version 2>/dev/null|head -1)"; } > ci-out/status.txt
