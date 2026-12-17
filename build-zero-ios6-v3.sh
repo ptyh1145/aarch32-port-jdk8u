@@ -167,6 +167,16 @@ OP="$JDK_SRC/hotspot/src/os/bsd/vm/os_perf_bsd.cpp"
 sed -i.bakD3 's|  #import <libproc.h>|  #ifdef OS_IOS\n    #define PROC_ALL_PIDS 1\n    #define PROC_PIDPATHINFO_MAXSIZE 4\n    static inline int proc_listpids(int,int,void*,int){return 0;}\n    static inline int proc_pidpath(int,void*,unsigned){return -1;}\n  #else\n    #import <libproc.h>\n  #endif|' "$OP"
 grep -q 'PROC_PIDPATHINFO_MAXSIZE 4' "$OP" && echo "  os_perf_bsd libproc stubbed" || echo "  WARN: os_perf r2 miss"
 
+echo "[2i] os_perf_bsd round3 (run 49833137953: net/route.h absent on iOS) — os_bsd r2 passed"
+# net/if.h, net/if_dl.h, net/route.h only feed network_utilization(); guard headers on iOS
+sed -i.bakD4 's|  #include <net/if.h>|  #ifndef OS_IOS\n  #include <net/if.h>\n  #endif|' "$OP"
+sed -i.bakD5 's|  #include <net/if_dl.h>|  #ifndef OS_IOS\n  #include <net/if_dl.h>\n  #endif|' "$OP"
+sed -i.bakD6 's|  #include <net/route.h>|  #ifndef OS_IOS\n  #include <net/route.h>\n  #endif|' "$OP"
+# network_utilization(): NET_RT_IFLIST2/if_msghdr2/RTM_IFINFO2 are macOS-only -> short-circuit on iOS
+sed -i.bakD7 's|int NetworkPerformanceInterface::NetworkPerformance::network_utilization(NetworkInterface\*\* network_interfaces) const {|int NetworkPerformanceInterface::NetworkPerformance::network_utilization(NetworkInterface** network_interfaces) const {\n#ifdef OS_IOS\n  *network_interfaces = NULL;\n  return OS_ERR;\n#else|' "$OP"
+sed -i.bakD8 's|  \*network_interfaces = ret;|  *network_interfaces = ret;\n#endif|' "$OP"
+grep -q 'network_interfaces = NULL' "$OP" && echo "  os_perf_bsd net headers+network_utilization guarded" || echo "  WARN: os_perf r3 miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
