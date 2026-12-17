@@ -556,3 +556,5 @@ if [ -n "$LIBJV" ]; then
 fi
 echo "NOTE: armv7s TAG validated — CPU_SUBTYPE_ARM_V7S runs on A4."
 # trigger-note-20261218: re-dispatch run (4d776428 results had not been published)
+
+# re-dispatch-20261218b: force fresh run for rt.jar
