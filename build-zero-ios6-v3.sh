@@ -448,6 +448,10 @@ sed -i.bakP18 's|#elif defined(__APPLE__)|#elif defined(__APPLE__) \&\& !defined
 sed -i.bakP19 's|#if defined(_ALLBSD_SOURCE) && !defined(__APPLE__)|#if defined(_ALLBSD_SOURCE) \&\& (!defined(__APPLE__) \|\| defined(OS_IOS))|' "$DCI"
 grep -q 'OS_IOS' "$DCI" && echo "  DatagramChannelImpl disconnectx routed to BSD path" || echo "  WARN: dci patch miss"
 
+echo "[2t] libkrb5 round (run 50111942030: osxkrb5 pulls -framework Kerberos, absent on iOS)"
+sed -i.bakP20 's|else ifeq ($(OPENJDK_TARGET_OS), macosx)|else ifeq ($(OPENJDK_TARGET_OS)$(OS_IOS_SKIP), macosx)|' "$JDK_SRC/jdk/make/lib/SecurityLibraries.gmk"
+grep -q 'OS_IOS_SKIP' "$JDK_SRC/jdk/make/lib/SecurityLibraries.gmk" && echo "  libkrb5 osxkrb5 gated (sun.security.krb5 falls back to pure-Java)" || echo "  WARN: krb5 gate miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
