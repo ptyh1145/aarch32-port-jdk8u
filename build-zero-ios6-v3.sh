@@ -417,7 +417,8 @@ echo "[2r] libnet round3 (run 50083826310: net/if_arp.h + netinet/in_var.h)"
 # NetworkInterface.c: in6_var.h include is vestigial (no symbols used; sockaddr_in6 comes from in.h)
 NI="$JDK_SRC/jdk/src/solaris/native/java/net/NetworkInterface.c"
 sed -i.bakP16 's|#include <netinet/in6_var.h>||' "$NI"
-grep -q 'include <netinet/in6_var.h>' "$NI" && echo "  WARN: in6_var include still present" || echo "  in6_var include removed"
+sed -i.bakP17 's|#include <netinet/in_var.h>||' "$NI"
+grep -q 'include <netinet/in_var.h>' "$NI" && echo "  WARN: in_var include still present" || echo "  in6_var/in_var includes removed"
 # net/if_arp.h absent from iOS SDK; the arpreq/SIOCGARP block is Solaris-only but the
 # include is unconditional -> provide a minimal header.
 cat > "$IOS_SDK/usr/include/net/if_arp.h" <<'EOF'
