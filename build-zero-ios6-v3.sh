@@ -197,6 +197,16 @@ for F in jdk/src/solaris/native/java/lang/ProcessEnvironment_md.c \
   fi
 done
 
+echo "[2l] jdk natives round2 (run 50053617008: objc-runtime.h vestigial + jni_util.h old-style decl)"
+# 1) java_props_macosx.c includes objc/objc-runtime.h but only uses CoreFoundation (CFLocale/CFString) -> skip on iOS
+JPM="$JDK_SRC/jdk/src/solaris/native/java/lang/java_props_macosx.c"
+sed -i.bakL1 's|#include <objc/objc-runtime.h>||' "$JPM"
+grep -q 'objc-runtime' "$JPM" && echo "  WARN: objc include still present" || echo "  java_props_macosx objc include removed"
+# 2) jni_util.h: old-style 'void initializeEncoding();' conflicts with (JNIEnv*) definition under clang17
+JUH="$JDK_SRC/jdk/src/share/native/common/jni_util.h"
+sed -i.bakL2 's|void initializeEncoding();|void initializeEncoding(JNIEnv *env);|' "$JUH"
+grep -q 'initializeEncoding(JNIEnv \*env);' "$JUH" && echo "  jni_util.h decl fixed" || echo "  WARN: jni_util decl miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
