@@ -445,7 +445,7 @@ echo "[2s] libnio round (run 50101318010: disconnectx is macOS 10.11+/iOS 9+, ab
 # disconnect path (valid on iOS 6); also include iOS in the EADDRNOTAVAIL tolerance.
 DCI="$JDK_SRC/jdk/src/solaris/native/sun/nio/ch/DatagramChannelImpl.c"
 sed -i.bakP18 's|#elif defined(__APPLE__)|#elif defined(__APPLE__) \&\& !defined(OS_IOS)|g' "$DCI"
-sed -i.bakP19 's|#if defined(_ALLBSD_SOURCE) && !defined(__APPLE__)|#if defined(_ALLBSD_SOURCE) \&\& (!defined(__APPLE__) || defined(OS_IOS))|' "$DCI"
+sed -i.bakP19 's|#if defined(_ALLBSD_SOURCE) && !defined(__APPLE__)|#if defined(_ALLBSD_SOURCE) \&\& (!defined(__APPLE__) \|\| defined(OS_IOS))|' "$DCI"
 grep -q 'OS_IOS' "$DCI" && echo "  DatagramChannelImpl disconnectx routed to BSD path" || echo "  WARN: dci patch miss"
 
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
