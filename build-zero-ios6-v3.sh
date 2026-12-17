@@ -18,7 +18,7 @@ TARGET_TRIPLE="arm-apple-darwin11"       # -> macosx + arm + 32bit
 CLANG="$(xcrun --sdk macosx -f clang)"
 CLANGXX="$(xcrun --sdk macosx -f clang++)"
 # iOS 6.1 SDK missing-symbol pass-throughs (from build-ci.sh; 8.1 SDK already has the *at ones)
-IOS61_UNDEF="-Wl,-U,__tlv_bootstrap -Wl,-U,__tlv_atexit -Wl,-U,_openat -Wl,-U,_fstatat -Wl,-U,_renameat -Wl,-U,_unlinkat"
+IOS61_UNDEF="-Wl,-U,__tlv_bootstrap -Wl,-U,__tlv_atexit -Wl,-U,_openat -Wl,-U,_fstatat -Wl,-U,_renameat -Wl,-U,_unlinkat -Wl,-undefined,dynamic_lookup"
 ARCH_FLAGS="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK -Qunused-arguments -DOS_IOS -Wno-sync-alignment -Wno-error $CPU_FLAGS -Wno-error=incompatible-function-pointer-types -Wno-error=incompatible-pointer-types -Wno-error=int-conversion"
 # The stripped iOS 6.1 SDK (3.8MB) has C headers but NO libc++ headers (usr/include/c++/v1) -> C++ <new> not found.
 # Take C++ stdlib headers from the host Xcode macOS SDK libc++ via -isystem; C headers/libs still come from iOS sysroot.
