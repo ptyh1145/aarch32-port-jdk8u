@@ -177,6 +177,11 @@ sed -i.bakD7 's|int NetworkPerformanceInterface::NetworkPerformance::network_uti
 sed -i.bakD8 's|  \*network_interfaces = ret;|  *network_interfaces = ret;\n#endif|' "$OP"
 grep -q 'network_interfaces = NULL' "$OP" && echo "  os_perf_bsd net headers+network_utilization guarded" || echo "  WARN: os_perf r3 miss"
 
+echo "[2j] link round1 (run 50036845005: _NSGetEnviron C++-mangled) — ALL VM SOURCES COMPILED, linking libjvm.dylib"
+# C++ file mangled the name; tbd exports C symbol __NSGetEnviron -> add extern "C"
+sed -i.bakD9 's|extern char \*\*\*_NSGetEnviron(void);|extern "C" { extern char ***_NSGetEnviron(void); }|' "$OB"
+grep -q 'extern "C" { extern char \*\*\*_NSGetEnviron' "$OB" && echo "  _NSGetEnviron extern C fixed" || echo "  WARN: NSGetEnviron miss"
+
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
