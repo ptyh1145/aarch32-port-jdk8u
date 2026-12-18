@@ -13,6 +13,11 @@ on:
     paths:
       - "common/autoconf/**"
       - "hotspot/**"
+      - "jdk/**"
+      - "langtools/**"
+      - "jaxp/**"
+      - "jaxws/**"
+      - "nashorn/**"
       - "build-zero-ios6-v3.sh"
       - ".github/workflows/build-jdk8-zero-ios.yml"
 
