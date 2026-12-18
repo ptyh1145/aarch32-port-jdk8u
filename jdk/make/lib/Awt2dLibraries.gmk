@@ -1116,6 +1116,10 @@ else # OPENJDK_TARGET_OS not windows
     endif
   endif
 
+ifeq ($(OS_IOS_SKIP),1)
+  # iOS: libjawt skipped - headless jawt would require libawt_headless, which the
+  # macosx target does not build (mac uses lwawt); nothing on iOS needs JAWT interop.
+else
   $(eval $(call SetupNativeCompilation,BUILD_LIBJAWT, \
       LIBRARY := jawt, \
       OUTPUT_DIR := $(INSTALL_LIBRARIES_HERE), \
@@ -1152,6 +1156,7 @@ else # OPENJDK_TARGET_OS not windows
 endif # OPENJDK_TARGET_OS
 
 BUILD_LIBRARIES += $(BUILD_LIBJAWT)
+endif # OS_IOS_SKIP libjawt
 
 ##########################################################################################
 
