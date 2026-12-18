@@ -231,7 +231,7 @@ void setOSNameAndVersion(java_props_t *sprops) {
     struct utsname u;
     memset(&u, 0, sizeof(u));
     uname(&u);
-    sprops->os_name = strdup("iOS");
+    sprops->os_name = strdup("Mac OS X");
     sprops->os_version = strdup(u.release[0] ? u.release : "6.1");
 }
 
