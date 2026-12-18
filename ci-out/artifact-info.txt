@@ -1,0 +1,1 @@
+build/macosx-aarch32-normal-zero-release/images/j2sdk-image/jre/lib/server/libjvm.dylib: Mach-O dynamically linked shared library arm_v7
