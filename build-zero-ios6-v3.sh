@@ -522,7 +522,7 @@ echo "[5] build FULL images (jdk+hotspot: langtools/corba/jaxp/jaxws/nashorn/jdk
 export LANG=C LC_ALL=C
 CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
 echo "  CONF=$CONF (override CONF=...)"
-( cd "$JDK_SRC" && make CONF="$CONF" images CONF_CHECK=skip )
+( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true images CONF_CHECK=skip )
 
 echo "[5b] retag armv7s -> armv7 (device dyld enforces CPU subtype; codegen is already A4-safe)"
 # 32-bit Mach-O header: cputype @4, cpusubtype @8. cputype 0c000000 = ARM; subtype

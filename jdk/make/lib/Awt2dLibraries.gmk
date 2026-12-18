@@ -1,5 +1,3 @@
-ifeq ($(OS_IOS_SKIP),1)
-else
 
 #
 # Copyright (c) 2011, 2018, Oracle and/or its affiliates. All rights reserved.
@@ -317,7 +315,7 @@ ifeq ($(OPENJDK_TARGET_OS), aix)
   LIBAWT_FILES += porting_aix.c
 endif
 
-ifeq ($(OPENJDK_TARGET_OS), macosx)
+ifeq ($(OPENJDK_TARGET_OS)-$(OS_IOS_SKIP), macosx-)
   LIBAWT_FILES += awt_LoadLibrary.c
 endif
 
@@ -776,7 +774,7 @@ ifeq ($(BUILD_HEADLESS), true)
         $(JDK_TOPDIR)/src/solaris/native/sun/java2d/opengl \
         $(JDK_TOPDIR)/src/solaris/native/sun/java2d/x11
 
-    ifeq ($(OPENJDK_TARGET_OS), macosx)
+    ifeq ($(OPENJDK_TARGET_OS)-$(OS_IOS_SKIP), macosx-)
       LIBAWT_HEADLESS_DIRS += $(JDK_TOPDIR)/src/macosx/native/sun/font
     endif
 
@@ -1101,7 +1099,7 @@ ifeq ($(OPENJDK_TARGET_OS), windows)
 
 else # OPENJDK_TARGET_OS not windows
 
-  ifeq ($(OPENJDK_TARGET_OS), macosx)
+  ifeq ($(OPENJDK_TARGET_OS)-$(OS_IOS_SKIP), macosx-)
     JAWT_FILES := jawt.m
     JAWT_LIBS := -lawt_lwawt
   else
@@ -1147,7 +1145,7 @@ else # OPENJDK_TARGET_OS not windows
     $(BUILD_LIBJAWT): $(INSTALL_LIBRARIES_HERE)/$(LIBRARY_PREFIX)awt_headless$(SHARED_LIBRARY_SUFFIX)
   endif
 
-  ifeq ($(OPENJDK_TARGET_OS), macosx)
+  ifeq ($(OPENJDK_TARGET_OS)-$(OS_IOS_SKIP), macosx-)
     $(BUILD_LIBJAWT): $(INSTALL_LIBRARIES_HERE)/$(LIBRARY_PREFIX)awt_lwawt$(SHARED_LIBRARY_SUFFIX)
   endif
 
@@ -1334,7 +1332,7 @@ endif
 
 ##########################################################################################
 
-ifeq ($(OPENJDK_TARGET_OS), macosx)
+ifeq ($(OPENJDK_TARGET_OS)-$(OS_IOS_SKIP), macosx-)
 
   LIBAWT_LWAWT_FILES := \
       awt.m \
@@ -1469,7 +1467,7 @@ endif
 
 ##########################################################################################
 
-ifeq ($(OPENJDK_TARGET_OS), macosx)
+ifeq ($(OPENJDK_TARGET_OS)-$(OS_IOS_SKIP), macosx-)
 
   $(eval $(call SetupNativeCompilation,BUILD_LIBOSXUI, \
       LIBRARY := osxui, \
@@ -1505,5 +1503,3 @@ ifeq ($(OPENJDK_TARGET_OS), macosx)
   #$(BUILD_LIBOSXUI): $(BUILD_LIBJAVA)
 
 endif
-
-endif # OS_IOS_SKIP skip whole AWT natives on iOS
