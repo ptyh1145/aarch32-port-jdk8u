@@ -769,7 +769,15 @@ if ! JM; then
   BROOT="$JDK_SRC/build/macosx-aarch32-normal-client-release/hotspot"
   SRC=$(ls "$BROOT"/bsd_aarch32_*/product/libjvm.dylib 2>/dev/null | head -1)
   if [ -n "$SRC" ] && [ -f "$SRC" ]; then
-    for D in client server; do mkdir -p "$BDIST/jre/lib/$D"; cp -f "$SRC" "$BDIST/jre/lib/$D/libjvm.dylib"; done
+    for D in client server; do
+      mkdir -p "$BDIST/jre/lib/$D"
+      cp -f "$SRC" "$BDIST/jre/lib/$D/libjvm.dylib"
+      # defs.make's debug-symbol exports for the JVM (.diz/.dSYM/.debuginfo)
+      ( cd "$BDIST/jre/lib/$D" && gzip -c libjvm.dylib > libjvm.diz )
+      mkdir -p "$BDIST/jre/lib/$D/libjvm.dylib.dSYM/Contents"
+      echo dummy > "$BDIST/jre/lib/$D/libjvm.dylib.dSYM/Contents/Info.plist"
+      echo dummy > "$BDIST/jre/lib/$D/libjvm.debuginfo"
+    done
     echo "  libjvm.dylib staged into dist (post-make retry)"
     JM
   else
