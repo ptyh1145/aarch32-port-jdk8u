@@ -777,6 +777,15 @@ if ! JM; then
     mkdir -p "$BDIST/lib" /tmp/emptyjar
     ( cd /tmp/emptyjar && jar cf "$BDIST/lib/sa-jdi.jar" . ) || : > "$BDIST/lib/sa-jdi.jar"
     echo "  sa-jdi.jar placeholder created"
+    # dist/include headers (generated/shared) on the export list.
+    mkdir -p "$BDIST/include"
+    for H in jvmti.h jni.h jawt.h classfile_constants.h vmVersion.h; do
+      FOUND=""
+      for SRC in "$BDIST"/../bsd_aarch32_vm/$H "$BROOT/bsd_aarch32_compiler1/product/../generated/jvmtifiles/$H" "$BROOT/bsd_aarch32_compiler1/generated/jvmtifiles/$H" "$JDK_SRC"/hotspot/src/share/headers/$H "$JDK_SRC"/hotspot/src/os/bsd/headers/$H; do
+        if [ -z "$FOUND" ] && [ -f "$SRC" ]; then cp -f "$SRC" "$BDIST/include/$H"; FOUND=1; fi
+      done
+      [ -z "$FOUND" ] && echo "  NOTE: include $H not found for staging"
+    done
     if [ -f "$BDIST/jre/lib/libsaproc.dylib" ]; then
       ( cd "$BDIST/jre/lib" && gzip -c libsaproc.dylib > libsaproc.diz )
       mkdir -p "$BDIST/jre/lib/libsaproc.dylib.dSYM/Contents"
