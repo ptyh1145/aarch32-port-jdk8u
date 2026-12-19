@@ -112,9 +112,8 @@ GD="$JDK_SRC/hotspot/src/share/vm/utilities/globalDefinitions_gcc.hpp"; [ -f "$G
 sed -i.bak7 's/return finite(/return isfinite(/g' "$GD"
 grep -q 'return isfinite(f)' "$GD" && echo "  finite->isfinite patched ($(grep -c 'return isfinite(f)' "$GD") occurrences)" || echo "  WARN: finite patch not applied"
 
-echo "[2e] libffi SKIPPED for server variant (no ffi dependency) — Zero hard-requires <ffi.h>; run#10: 3.4.6 failed (PAGE_MAX_SIZE gone on new SDK + arm sysv.S emits .cfi_* that Mach-O clang-as rejects)"
-LFP="$JDK_SRC/build-libffi"
-if false; then rm -rf "$LFP"; mkdir -p "$LFP"
+echo "[2e] cross-build libffi (aarch32 port requires ffi for ALL variants)" — Zero hard-requires <ffi.h>; run#10: 3.4.6 failed (PAGE_MAX_SIZE gone on new SDK + arm sysv.S emits .cfi_* that Mach-O clang-as rejects)"
+LFP="$JDK_SRC/build-libffi"; rm -rf "$LFP"; mkdir -p "$LFP"
 LFS=/tmp/libffi-src; rm -rf "$LFS"
 curl -fsSL https://github.com/libffi/libffi/releases/download/v3.3/libffi-3.3.tar.gz -o /tmp/libffi.tgz && tar xzf /tmp/libffi.tgz -C /tmp && mv /tmp/libffi-3.3 "$LFS"
 [ -x "$LFS/configure" ] && echo "  libffi source + prebuilt configure ready" || { echo "  FATAL: libffi tarball/configure missing"; exit 1; }
