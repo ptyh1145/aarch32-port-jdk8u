@@ -696,6 +696,15 @@ grep -q 'fptr)(void \*, ...)' "$JDK_SRC/jdk/src/share/native/sun/awt/medialib/aw
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
+  # defs.make EXPORT_LIST wants dist/docs/platform/jvmti/jvmti.html but the bsd
+  # docs build only writes $(SUBDIR_DOCS)/jvmti.html - add the dist install copy.
+  JVMK="$JDK_SRC/hotspot/make/bsd/makefiles/jvmti.make"
+  if [ -f "$JVMK" ] && ! grep -q 'dist/docs/platform' "$JVMK"; then
+    sed -i.bakDC '/-OUT /a\
+	@mkdir -p `dirname $(JvmtiOutDir)`/dist/docs/platform/jvmti && cp $(JvmtiOutDir)/jvmti.html `dirname $(JvmtiOutDir)`/dist/docs/platform/jvmti/jvmti.html\
+' "$JVMK"
+    echo "  jvmti.html dist install rule added"
+  fi
 # hotspot/make/bsd/Makefile:55 - "If $(GAMMADIR)/agent dir is not present,
 # SA components are not built." The SA C code (ps_core.c) is mac-x86-only and
 # unused; delete the agent tree so the SA build is skipped entirely.
