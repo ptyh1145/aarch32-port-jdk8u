@@ -81,6 +81,12 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     printf '/* Mach-O (iOS) variant - frame-pointer helper */\n.text\n.globl _linux_aarch32_current_frame_pointer\n_linux_aarch32_current_frame_pointer:\n\tmov\tr0, sp\n\tbx\tlr\n' > "$ASM"
     echo "  asm rewritten to Mach-O"
   fi
+  # Old clang on darwin/arm32: "thread-local storage is not supported for the
+  # current target". The only __thread users are debug frame-print helpers in
+  # frame_aarch32.cpp - plain statics are fine for our single-threaded launcher.
+  for F in "$JDK_SRC/hotspot/src/cpu/aarch32/vm/"*.cpp "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/"*.cpp; do
+    [ -f "$F" ] && grep -q '__thread' "$F" && sed -i.bakTL 's/__thread //g' "$F" && echo "  __thread stripped: ${F##*/}"
+  done
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
