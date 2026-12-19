@@ -753,15 +753,8 @@ if [ -f "$JSIG_SRC" ]; then
   mkdir -p "$BDIST/jre/lib"
   clang -arch armv7s -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -dynamiclib -o "$BDIST/jre/lib/libjsig.dylib" "$JSIG_SRC" 2>&1 | head -3 || true
   for D in server client; do mkdir -p "$BDIST/jre/lib/$D"; ln -sf ../libjsig.dylib "$BDIST/jre/lib/$D/libjsig.dylib" 2>/dev/null || cp -f "$BDIST/jre/lib/libjsig.dylib" "$BDIST/jre/lib/$D/"; done
-  # ENABLE_FULL_DEBUG_SYMBOLS wants libjsig.diz (+maybe .dSYM/.debuginfo) too.
-  if [ -f "$BDIST/jre/lib/libjsig.dylib" ]; then
-    ( cd "$BDIST/jre/lib" && gzip -c libjsig.dylib > libjsig.diz )
-    mkdir -p "$BDIST/jre/lib/libjsig.dylib.dSYM/Contents"
-    echo "dummy" > "$BDIST/jre/lib/libjsig.dylib.dSYM/Contents/Info.plist"
-    echo "  libjsig.diz + dSYM stubs created"
-  fi
 fi
-JM() { ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip ); }
+JM() { ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip ZIP_DEBUGINFO_FILES=0 ); }
 if ! JM; then
   # bsd export list also wants dist/jre/lib/{client,server}/libjvm.dylib, for
   # which no rule exists. The VM itself has been linked by then - stage it and
@@ -785,31 +778,10 @@ if ! JM; then
       done
       [ -f "$BDIST/include/$H" ] || echo "  NOTE: include $H not found for staging"
     done
-    if [ -f "$BDIST/jre/lib/libsaproc.dylib" ]; then
-      ( cd "$BDIST/jre/lib" && gzip -c libsaproc.dylib > libsaproc.diz )
-      mkdir -p "$BDIST/jre/lib/libsaproc.dylib.dSYM/Contents"
-      echo dummy > "$BDIST/jre/lib/libsaproc.dylib.dSYM/Contents/Info.plist"
-      echo dummy > "$BDIST/jre/lib/libsaproc.debuginfo"
-      echo "  libsaproc stub staged"
-    fi
     for D in client server; do
       ln -sf ../libsaproc.dylib "$BDIST/jre/lib/$D/libsaproc.dylib" 2>/dev/null || true
-      # jdk Import.gmk adds $(INSTALL)/client/libjsig.diz (+.dSYM/.debuginfo) as
-      # prerequisites whose rules come from a parse-time FIND that may miss them;
-      # real files here satisfy make unconditionally.
-      for X in libjsig.diz libjsig.debuginfo libsaproc.diz libsaproc.debuginfo; do
-        [ -f "$BDIST/jre/lib/$X" ] && cp -f "$BDIST/jre/lib/$X" "$BDIST/jre/lib/$D/$X" || true
-      done
-      for Y in libjsig.dylib.dSYM libsaproc.dylib.dSYM; do
-        [ -d "$BDIST/jre/lib/$Y" ] && { mkdir -p "$BDIST/jre/lib/$D/$Y/Contents"; cp -f "$BDIST/jre/lib/$Y/Contents/Info.plist" "$BDIST/jre/lib/$D/$Y/Contents/" 2>/dev/null || true; } || true
-      done
       mkdir -p "$BDIST/jre/lib/$D"
       cp -f "$SRC" "$BDIST/jre/lib/$D/libjvm.dylib"
-      # defs.make's debug-symbol exports for the JVM (.diz/.dSYM/.debuginfo)
-      ( cd "$BDIST/jre/lib/$D" && gzip -c libjvm.dylib > libjvm.diz )
-      mkdir -p "$BDIST/jre/lib/$D/libjvm.dylib.dSYM/Contents"
-      echo dummy > "$BDIST/jre/lib/$D/libjvm.dylib.dSYM/Contents/Info.plist"
-      echo dummy > "$BDIST/jre/lib/$D/libjvm.debuginfo"
     done
     [ -f "$BDIST/include/vmVersion.h" ] || echo 'typedef int mcl_vmVersion_placeholder;' > "$BDIST/include/vmVersion.h"
     echo "  libjvm.dylib staged into dist (post-make retry)"
