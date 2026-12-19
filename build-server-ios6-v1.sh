@@ -105,8 +105,7 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
   # (os/linux and os/bsd trees are both on the include path).
   for F in "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/"* "$JDK_SRC/hotspot/src/cpu/aarch32/vm/"*; do
     case "$F" in *.hpp|*.cpp|*.inline.hpp) ;; *) continue ;; esac
-    grep -q '"jvm_linux.h"\|"mutex_linux.inline.hpp"\|"os_share_linux.hpp"\|"bytes_linux.inline.hpp"\|"os_linux.hpp"\|"os_linux.inline.hpp"\|<fpu_control.h>\|uc_mcontext\.arm_\|os::Linux::' "$F" || continue
-    sed -i.bakLQ 's|os::Linux::|os::Bsd::Linux::|g' "$F"
+    grep -q '"jvm_linux.h"\|"mutex_linux.inline.hpp"\|"os_share_linux.hpp"\|"bytes_linux.inline.hpp"\|"os_linux.hpp"\|"os_linux.inline.hpp"\|<fpu_control.h>\|uc_mcontext\.arm_' "$F" || continue
     sed -i.bakLP 's|"jvm_linux.h"|"jvm_bsd.h"|g; s|"mutex_linux.inline.hpp"|"mutex_bsd.inline.hpp"|g; s|"os_share_linux.hpp"|"os_share_bsd.hpp"|g; s|"bytes_linux.inline.hpp"|"bytes_bsd.inline.hpp"|g; s|"os_linux.inline.hpp"|"os_bsd.inline.hpp"|g; s|"os_linux.hpp"|"os_bsd.hpp"|g' "$F"
     grep -q '<fpu_control.h>' "$F" && sed -i.bakFP 's|# include <fpu_control.h>||' "$F"
     # Linux ucontext (uc_mcontext.arm_*) -> Darwin (_mcontext is __darwin_mcontext32*)
@@ -117,14 +116,13 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     echo "  linux->bsd include map: ${F##*/}"
   done
   # The aarch32 OS layer uses os::Linux helpers; bsd os only has os::Bsd.
-  # Inject a nested facade class into os::Bsd so seed files compile unchanged,
-  # and provide the non-seed definitions in a shim compiled by vm.make glob.
+  # os_bsd.hpp is included INSIDE class os (os.hpp "Platform dependent stuff"
+  # region) - so a top-level `class Linux {}` block here lands as a direct
+  # member class os::Linux, which is what the seed files reference.
   OSB="$JDK_SRC/hotspot/src/os/bsd/vm/os_bsd.hpp"
   if [ -f "$OSB" ] && ! grep -q 'class Linux {' "$OSB"; then
-    sed -i.bakLX '/^class Bsd {/a\
-public:\
-  class Linux {\
-    friend class Bsd; friend class os;\
+    sed -i.bakLX '/^class Bsd {/i\
+class Linux {\
   public:\
     static address   ucontext_get_pc(ucontext_t* uc);\
     static void      ucontext_set_pc(ucontext_t* uc, address pc);\
@@ -138,12 +136,13 @@ public:\
     static int  get_fpu_control_word(void);\
     static void set_fpu_control_word(int v);\
     static bool supports_variable_stack_size();\
-    static size_t default_stack_size(os::ThreadType thr_type);\
-    static size_t default_guard_size(os::ThreadType thr_type);\
+    static size_t default_stack_size(ThreadType thr_type);\
+    static size_t default_guard_size(ThreadType thr_type);\
     static size_t initial_thread_stack_size();\
     static address initial_thread_stack_bottom();\
     static bool is_error(long x) { return (x == -1); }\
-  };
+};\
+
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
@@ -166,20 +165,20 @@ extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);\
 #include "os_bsd.inline.hpp"
 #include "runtime/thread.hpp"
 // Non-seed os::Linux helpers for the aarch32-on-BSD port.
-bool       os::Bsd::Linux::signal_handlers_are_installed = false;
-size_t     os::Bsd::Linux::initial_thread_stack_size() { return 0; }
-address    os::Bsd::Linux::initial_thread_stack_bottom() { return (address)NULL; }
-bool os::Bsd::Linux::chained_handler(int sig, siginfo_t* siginfo, void* context) {
+bool       os::Linux::signal_handlers_are_installed = false;
+size_t     os::Linux::initial_thread_stack_size() { return 0; }
+address    os::Linux::initial_thread_stack_bottom() { return (address)NULL; }
+bool os::Linux::chained_handler(int sig, siginfo_t* siginfo, void* context) {
   return os::Bsd::chained_handler(sig, siginfo, context);
 }
-bool os::Bsd::Linux::manually_expand_stack(Thread* thread, address addr) {
+bool os::Linux::manually_expand_stack(Thread* thread, address addr) {
   // No Bsd counterpart; MAP_GROWSDOWN-style expansion is not used on iOS.
   return false;
 }
-size_t os::Bsd::Linux::default_stack_size(os::ThreadType thr_type) {
+size_t os::Linux::default_stack_size(ThreadType thr_type) {
   return (thr_type == os::compiler_thread ? 4 * M : 1 * M);
 }
-size_t os::Bsd::Linux::default_guard_size(os::ThreadType thr_type) {
+size_t os::Linux::default_guard_size(ThreadType thr_type) {
   return (thr_type == os::java_thread ? 0 : os::vm_page_size());
 }
 SHIMEOF
