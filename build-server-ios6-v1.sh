@@ -40,10 +40,10 @@ if [ ! -d "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm" ]; then
   echo "  seeded os_cpu/bsd_aarch32 from linux_aarch32: $(ls "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm" | wc -l) files"
 fi
 # server jvm.cfg for the macosx launcher path (zero had its own committed file)
-JCF="$JDK_SRC/jdk/src/macosx/bin/server/jvm.cfg"
+JCF="$JDK_SRC/jdk/src/macosx/bin/compiler1/jvm.cfg"
 if [ ! -f "$JCF" ]; then
   mkdir -p "$(dirname "$JCF")"
-  printf -- "-server KNOWN\n" > "$JCF"
+  printf -- "-compiler1 KNOWN\n" > "$JCF"
   echo "  created $JCF"
 fi
 
@@ -523,7 +523,7 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     --openjdk-target="$TARGET_TRIPLE" \
     --with-sys-root="$IOS_SDK" \
     --with-boot-jdk="$BOOT_JDK" \
-    --with-jvm-variants=server \
+    --with-jvm-variants=compiler1 \
     --with-toolchain-type=clang \
     --with-debug-level=release \
     --disable-headful \
