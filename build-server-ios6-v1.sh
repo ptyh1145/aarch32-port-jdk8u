@@ -700,7 +700,7 @@ echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
   # docs build only writes $(SUBDIR_DOCS)/jvmti.html - add the dist install copy.
   JVMK="$JDK_SRC/hotspot/make/bsd/makefiles/jvmti.make"
   if [ -f "$JVMK" ] && ! grep -q 'dist/docs/platform' "$JVMK"; then
-    sed -i.bakDC '/-OUT /a\
+    sed -i.bakDC '/-OUT .*jvmti\.html/a\
 	@mkdir -p `dirname $(JvmtiOutDir)`/dist/docs/platform/jvmti && cp $(JvmtiOutDir)/jvmti.html `dirname $(JvmtiOutDir)`/dist/docs/platform/jvmti/jvmti.html\
 ' "$JVMK"
     echo "  jvmti.html dist install rule added"
