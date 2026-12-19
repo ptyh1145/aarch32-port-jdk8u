@@ -50,7 +50,7 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     -e "s/^os_family = .*/os_family = bsd/" \
     -e "s/^os_arch = .*/os_arch = bsd_aarch32/" \
     -e "s/^os_arch_model = .*/os_arch_model = bsd_aarch32/" \
-    -e "s/^sysdefs = .*/sysdefs = -DBSD -DALLBSD_SOURCE -DAARCH32 -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS/" \
+    -e "s/^sysdefs = .*/sysdefs = -D_ALLBSD_SOURCE -D_GNU_SOURCE -DAARCH32 -DARM -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS/" \
     "$JDK_SRC/hotspot/make/bsd/platform_aarch32"
   echo "  seeded make/bsd/platform_aarch32 (os_family/os_arch bsd-ified)"
   cp "$JDK_SRC/hotspot/make/linux/makefiles/aarch32.make" "$JDK_SRC/hotspot/make/bsd/makefiles/aarch32.make"
