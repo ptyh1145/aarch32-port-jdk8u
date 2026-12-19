@@ -754,6 +754,13 @@ if [ -f "$JSIG_SRC" ]; then
   clang -arch armv7s -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -dynamiclib -o "$BDIST/jre/lib/libjsig.dylib" "$JSIG_SRC" 2>&1 | head -3 || true
   for D in server client; do mkdir -p "$BDIST/jre/lib/$D"; ln -sf ../libjsig.dylib "$BDIST/jre/lib/$D/libjsig.dylib" 2>/dev/null || cp -f "$BDIST/jre/lib/libjsig.dylib" "$BDIST/jre/lib/$D/"; done
   [ -f "$BDIST/jre/lib/libjsig.dylib" ] && echo "  libjsig.dylib prebuilt into dist"
+  # ENABLE_FULL_DEBUG_SYMBOLS wants libjsig.diz (+maybe .dSYM/.debuginfo) too.
+  if [ -f "$BDIST/jre/lib/libjsig.dylib" ]; then
+    ( cd "$BDIST/jre/lib" && gzip -c libjsig.dylib > libjsig.diz )
+    mkdir -p "$BDIST/jre/lib/libjsig.dylib.dSYM/Contents"
+    echo "dummy" > "$BDIST/jre/lib/libjsig.dylib.dSYM/Contents/Info.plist"
+    echo "  libjsig.diz + dSYM stubs created"
+  fi
 fi
 ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip )
 
