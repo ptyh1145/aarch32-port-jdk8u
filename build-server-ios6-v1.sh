@@ -753,6 +753,10 @@ if [ -f "$JSIG_SRC" ]; then
   mkdir -p "$BDIST/jre/lib"
   clang -arch armv7s -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -dynamiclib -o "$BDIST/jre/lib/libjsig.dylib" "$JSIG_SRC" 2>&1 | head -3 || true
   for D in server client; do mkdir -p "$BDIST/jre/lib/$D"; ln -sf ../libjsig.dylib "$BDIST/jre/lib/$D/libjsig.dylib" 2>/dev/null || cp -f "$BDIST/jre/lib/libjsig.dylib" "$BDIST/jre/lib/$D/"; done
+  # ZIP_DEBUGINFO_FILES=0 -> exports want *.dSYM paths (existence only here, and
+  # jdk CopyDir FIND -type f needs them to be regular FILES for its rule gen).
+  echo placeholder > "$BDIST/jre/lib/libjsig.dylib.dSYM"
+  echo placeholder > "$BDIST/jre/lib/libsaproc.dylib.dSYM"
 fi
 JM() { ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip ZIP_DEBUGINFO_FILES=0 ); }
 if ! JM; then
@@ -782,6 +786,8 @@ if ! JM; then
       ln -sf ../libsaproc.dylib "$BDIST/jre/lib/$D/libsaproc.dylib" 2>/dev/null || true
       mkdir -p "$BDIST/jre/lib/$D"
       cp -f "$SRC" "$BDIST/jre/lib/$D/libjvm.dylib"
+      [ -f "$BDIST/jre/lib/$D/libjvm.dylib.dSYM" ] || echo placeholder > "$BDIST/jre/lib/$D/libjvm.dylib.dSYM"
+      [ -f "$BDIST/jre/lib/$D/libjvm.debuginfo" ] || echo placeholder > "$BDIST/jre/lib/$D/libjvm.debuginfo"
     done
     [ -f "$BDIST/include/vmVersion.h" ] || echo 'typedef int mcl_vmVersion_placeholder;' > "$BDIST/include/vmVersion.h"
     echo "  libjvm.dylib staged into dist (post-make retry)"
