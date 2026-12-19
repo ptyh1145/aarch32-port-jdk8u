@@ -523,7 +523,7 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     --openjdk-target="$TARGET_TRIPLE" \
     --with-sys-root="$IOS_SDK" \
     --with-boot-jdk="$BOOT_JDK" \
-    --with-jvm-variants=compiler1 \
+    --with-jvm-variants=client \
     --with-toolchain-type=clang \
     --with-debug-level=release \
     --disable-headful \
