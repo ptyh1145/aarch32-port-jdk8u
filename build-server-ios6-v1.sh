@@ -113,7 +113,7 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     grep -q 'uc_mcontext\.arm_' "$F" && sed -i.bakUC -E \
       -e 's/uc_mcontext\.arm_pc/uc_mcontext->__ss.__pc/g' \
       -e 's/uc_mcontext\.arm_sp/uc_mcontext->__ss.__sp/g' \
-      -e 's/uc_mcontext\.arm_fp/uc_mcontext->__ss.__fp/g' "$F"
+      -e 's/uc_mcontext\.arm_fp/uc_mcontext->__ss.__r11/g' "$F"
     echo "  linux->bsd include map: ${F##*/}"
   done
   # The aarch32 OS layer uses os::Linux helpers; bsd os only has os::Bsd.
@@ -122,6 +122,7 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
   OSB="$JDK_SRC/hotspot/src/os/bsd/vm/os_bsd.hpp"
   if [ -f "$OSB" ] && ! grep -q 'class Linux {' "$OSB"; then
     sed -i.bakLX '/^class Bsd {/a\
+public:\
   class Linux {\
     friend class Bsd; friend class os;\
   public:\
@@ -139,13 +140,17 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     static bool supports_variable_stack_size();\
     static size_t default_stack_size(os::ThreadType thr_type);\
     static size_t default_guard_size(os::ThreadType thr_type);\
-    static const size_t min_stack_allowed;\
     static size_t initial_thread_stack_size();\
     static address initial_thread_stack_bottom();\
     static bool is_error(long x) { return (x == -1); }\
   };
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
+  fi
+  # iOS SDK lacks pthread_getattr_np (Linux/glibc + macOS public API).
+  if grep -q 'pthread_getattr_np' "$OSB" 2>/dev/null || grep -rq 'pthread_getattr_np' "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32" 2>/dev/null; then
+    { echo 'extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);'; } >> "$OSB"
+    echo "  pthread_getattr_np declaration appended to os_bsd.hpp"
   fi
   SHIM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/os_aarch32_linuxshim.cpp"
   cat > "$SHIM" <<'SHIMEOF'
