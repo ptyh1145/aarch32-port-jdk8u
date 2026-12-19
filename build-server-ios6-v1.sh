@@ -101,6 +101,14 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     sed -i.bakPS 's|int id = pthread_self();|int id = (int)(uintptr_t)pthread_self();|g' "$MAA"
     echo "  pthread_self cast fixed"
   fi
+  # Seeded os_cpu files include linux-only OS headers by path; map to bsd equivalents
+  # (os/linux and os/bsd trees are both on the include path).
+  for F in "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/"* "$JDK_SRC/hotspot/src/cpu/aarch32/vm/"*; do
+    case "$F" in *.hpp|*.cpp|*.inline.hpp) ;; *) continue ;; esac
+    grep -q '"jvm_linux.h"\|"mutex_linux.inline.hpp"\|"os_share_linux.hpp"\|"bytes_linux.inline.hpp"\|"os_linux.hpp"\|"os_linux.inline.hpp"' "$F" || continue
+    sed -i.bakLP 's|"jvm_linux.h"|"jvm_bsd.h"|g; s|"mutex_linux.inline.hpp"|"mutex_bsd.inline.hpp"|g; s|"os_share_linux.hpp"|"os_share_bsd.hpp"|g; s|"bytes_linux.inline.hpp"|"bytes_bsd.inline.hpp"|g; s|"os_linux.inline.hpp"|"os_bsd.inline.hpp"|g; s|"os_linux.hpp"|"os_bsd.hpp"|g' "$F"
+    echo "  linux->bsd include map: ${F##*/}"
+  done
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
