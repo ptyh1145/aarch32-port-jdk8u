@@ -94,6 +94,13 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     sed -i.bakJF 's|#include <crt_externs.h>|/* iOS: no crt_externs */|; s|#define environ (\*_NSGetEnviron())|static char** environ = NULL;|' "$JFI"
     echo "  jfrOSInterface crt_externs stubbed"
   fi
+  # Upstream debug helpers assign pthread_self() to int - on iOS pthread_t is an
+  # opaque struct pointer. Cast through uintptr_t.
+  MAA="$JDK_SRC/hotspot/src/cpu/aarch32/vm/macroAssembler_aarch32.cpp"
+  if [ -f "$MAA" ] && grep -q 'int id = pthread_self();' "$MAA"; then
+    sed -i.bakPS 's|int id = pthread_self();|int id = (int)(uintptr_t)pthread_self();|g' "$MAA"
+    echo "  pthread_self cast fixed"
+  fi
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
