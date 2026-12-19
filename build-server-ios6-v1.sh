@@ -87,6 +87,13 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
   for F in "$JDK_SRC/hotspot/src/cpu/aarch32/vm/"*.cpp "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/"*.cpp; do
     [ -f "$F" ] && grep -q '__thread' "$F" && sed -i.bakTL 's/__thread //g' "$F" && echo "  __thread stripped: ${F##*/}"
   done
+  # JFR: <crt_externs.h> is macOS-only (absent from the iOS SDK). Launch env is
+  # empty on iOS; the code already NULL-guards environ (returns early) - safe.
+  JFI="$JDK_SRC/hotspot/src/share/vm/jfr/periodic/jfrOSInterface.cpp"
+  if [ -f "$JFI" ] && grep -q 'crt_externs.h' "$JFI"; then
+    sed -i.bakJF 's|#include <crt_externs.h>|/* iOS: no crt_externs */|; s|#define environ (\*_NSGetEnviron())|static char** environ = NULL;|' "$JFI"
+    echo "  jfrOSInterface crt_externs stubbed"
+  fi
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
