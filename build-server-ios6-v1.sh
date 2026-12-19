@@ -141,20 +141,14 @@ class Linux {\
     static size_t initial_thread_stack_size();\
     static address initial_thread_stack_bottom();\
     static bool is_error(long x) { return (x == -1); }\
+    static int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);\
 };\
 
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
-  # iOS SDK lacks pthread_getattr_np (Linux/glibc + macOS public API).
-  # Insert BEFORE the trailing include-guard #endif - appending after it lands
-  # outside the guard and breaks on multiple inclusion.
-  if grep -q 'pthread_getattr_np' "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/"*.cpp 2>/dev/null; then
-    sed -i.bakPG '/^#endif \/\/ OS_BSD_VM_OS_BSD_HPP/i\
-extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);\
-' "$OSB"
-    echo "  pthread_getattr_np declaration inserted before guard"
-  fi
+  # iOS SDK lacks a public pthread_getattr_np; os::Linux::pthread_getattr_np
+  # (declared in the facade above) is implemented in the shim as a stub.
   SHIM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/os_aarch32_linuxshim.cpp"
   cat > "$SHIM" <<'SHIMEOF'
 #include "precompiled.hpp"
@@ -164,6 +158,8 @@ extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);\
 #include "runtime/os.hpp"
 #include "os_bsd.inline.hpp"
 #include "runtime/thread.hpp"
+#include <pthread.h>
+#include <string.h>
 // Non-seed os::Linux helpers for the aarch32-on-BSD port.
 bool       os::Linux::signal_handlers_are_installed = false;
 size_t     os::Linux::initial_thread_stack_size() { return 0; }
@@ -180,6 +176,12 @@ size_t os::Linux::default_stack_size(ThreadType thr_type) {
 }
 size_t os::Linux::default_guard_size(ThreadType thr_type) {
   return (thr_type == os::java_thread ? 0 : os::vm_page_size());
+}
+int os::Linux::pthread_getattr_np(pthread_t thread, pthread_attr_t* attr) {
+  // No public counterpart on iOS. VM-created threads get their stack from
+  // os::Bsd::initialize; attached threads see an empty region.
+  memset(attr, 0, sizeof(*attr));
+  return 38; // ENOSYS
 }
 SHIMEOF
   [ -s "$SHIM" ] && echo "  linux shim written"
