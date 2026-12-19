@@ -41,6 +41,10 @@ if [ ! -d "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm" ]; then
 fi
 # server jvm.cfg for the macosx launcher path (zero had its own committed file)
 JCF="$JDK_SRC/jdk/src/macosx/bin/client/jvm.cfg"
+if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
+  cp "$JDK_SRC/hotspot/make/linux/platform_aarch32" "$JDK_SRC/hotspot/make/bsd/platform_aarch32"
+  echo "  seeded make/bsd/platform_aarch32"
+fi
 if [ ! -f "$JCF" ]; then
   mkdir -p "$(dirname "$JCF")"
   printf -- "-client KNOWN\n" > "$JCF"
