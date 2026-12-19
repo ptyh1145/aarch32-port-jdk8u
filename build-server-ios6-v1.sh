@@ -744,6 +744,17 @@ CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
 echo "[debug] spec CPU vars:"; grep -hE "OPENJDK_TARGET_CPU|OPENJDK_TARGET_OS" "$JDK_SRC/build/$CONF/spec.gmk" 2>/dev/null | sed "s/^/  spec: /" || true
 echo "[debug] hotspot-spec ARCH/OS:"; grep -hE "^(ARCH|OS_NAME|LIBARCH|ARCH_DATA_MODEL)=" "$JDK_SRC/build/$CONF/hotspot-spec.gmk" 2>/dev/null | sed "s/^/  hs: /" || true
 echo "  CONF=$CONF (override CONF=...)"
+# jdk8 bsd defs.make exports dist/jre/lib/libjsig.dylib but the mac makefiles
+# never build it. Pre-compile hotspot/src/os/bsd/vm/jsig.c and drop the dylib
+# into every plausible dist location so generic_export finds it.
+JSIG_SRC="$JDK_SRC/hotspot/src/os/bsd/vm/jsig.c"
+BDIST="$JDK_SRC/build/macosx-aarch32-normal-client-release/hotspot/dist"
+if [ -f "$JSIG_SRC" ]; then
+  mkdir -p "$BDIST/jre/lib"
+  clang -arch armv7s -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -dynamiclib -o "$BDIST/jre/lib/libjsig.dylib" "$JSIG_SRC" 2>&1 | head -3 || true
+  for D in server client; do mkdir -p "$BDIST/jre/lib/$D"; ln -sf ../libjsig.dylib "$BDIST/jre/lib/$D/libjsig.dylib" 2>/dev/null || cp -f "$BDIST/jre/lib/libjsig.dylib" "$BDIST/jre/lib/$D/"; done
+  [ -f "$BDIST/jre/lib/libjsig.dylib" ] && echo "  libjsig.dylib prebuilt into dist"
+fi
 ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip )
 
 echo "[5b] retag armv7s -> armv7 (device dyld enforces CPU subtype; codegen is already A4-safe)"
