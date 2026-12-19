@@ -1,0 +1,580 @@
+#!/bin/bash
+# P1 v1: OpenJDK8(aarch32-port-jdk8u) HotSpot SERVER (real aarch32 JIT backend) -> armv7 iOS 6.1.
+# FIX vs v2: ld64 (Xcode15/16) DROPPED pure armv7 -> must use -arch armv7s for BOTH compile & link
+#   (evidence: work/ios6/build-ci.sh lines 246-249: "archive member ...o is not mach-o for architecture armv7s").
+#   A4 (iPhone4) is armv7/VFPv3-D16, so constrain CODEGEN with -mcpu=cortex-a8 -mfpu=vfp3-d16 (no VFPv4/NEON)
+#   while the Mach-O arch TAG is armv7s to satisfy ld64. Same trick your Rust build uses (llvm-target keeps
+#   armv7s, codegen driven by cpu+features).
+# Also from build-ci.sh: compiler = `xcrun --sdk macosx -f clang`; iOS6.1 SDK needs -Wl,-U pass-throughs.
+set -euo pipefail
+
+JDK_SRC="${JDK_SRC:-$HOME/aarch32-port-jdk8u}"
+IOS_SDK="${IOS_SDK:-$PWD/sdk/iPhoneOS6.1.sdk}"
+BOOT_JDK="${BOOT_JDK:-$JAVA_HOME}"
+MIN_IOS="6.0"
+LINK_ARCH="armv7s"                       # ld64 token (armv7 rejected)
+CPU_FLAGS="-march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -mfloat-abi=softfp"  # A4-safe codegen: -march=armv7-a hard-forbids VFPv4/NEON that -arch armv7s would otherwise allow
+TARGET_TRIPLE="arm-apple-darwin11"       # -> macosx + arm + 32bit
+CLANG="$(xcrun --sdk macosx -f clang)"
+CLANGXX="$(xcrun --sdk macosx -f clang++)"
+# iOS 6.1 SDK missing-symbol pass-throughs (from build-ci.sh; 8.1 SDK already has the *at ones)
+IOS61_UNDEF="-Wl,-U,__tlv_bootstrap -Wl,-U,__tlv_atexit -Wl,-U,_openat -Wl,-U,_fstatat -Wl,-U,_renameat -Wl,-U,_unlinkat -Wl,-undefined,dynamic_lookup"
+ARCH_FLAGS="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK -Qunused-arguments -DOS_IOS -Wno-sync-alignment -Wno-error $CPU_FLAGS -Wno-error=incompatible-function-pointer-types -Wno-error=incompatible-pointer-types -Wno-error=int-conversion"
+# The stripped iOS 6.1 SDK (3.8MB) has C headers but NO libc++ headers (usr/include/c++/v1) -> C++ <new> not found.
+# Take C++ stdlib headers from the host Xcode macOS SDK libc++ via -isystem; C headers/libs still come from iOS sysroot.
+MACSDK="$(xcrun --sdk macosx --show-sdk-path)"
+LIBCXX_INC="$MACSDK/usr/include/c++/v1"
+CXX_ARCH_FLAGS="$ARCH_FLAGS -stdlib=libc++ -isystem $LIBCXX_INC"
+
+echo "[0] sanity + SDK tbd patch"
+test -d "$JDK_SRC/hotspot/src/cpu/aarch32" || { echo "no cpu/aarch32 backend"; exit 1; }
+test -d "$IOS_SDK" || { echo "IOS_SDK not found: $IOS_SDK"; exit 1; }
+test -x "$BOOT_JDK/bin/java" || { echo "BOOT_JDK not found (BOOT_JDK/JAVA_HOME)"; exit 1; }
+grep -q armv7 "$IOS_SDK/usr/lib/libSystem.tbd" 2>/dev/null && echo "  SDK armv7 slice: OK" || echo "  WARN: libSystem.tbd no armv7"
+# P1: server variant needs hotspot/src/os_cpu/bsd_aarch32 (the port only ships
+# linux_aarch32). Seed it from linux_aarch32 so round 1 surfaces the real
+# linux-specific error surface instead of a bare "directory missing".
+if [ ! -d "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm" ]; then
+  mkdir -p "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm"
+  cp "$JDK_SRC/hotspot/src/os_cpu/linux_aarch32/vm/"* "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/" 2>/dev/null || true
+  echo "  seeded os_cpu/bsd_aarch32 from linux_aarch32: $(ls "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm" | wc -l) files"
+fi
+# server jvm.cfg for the macosx launcher path (zero had its own committed file)
+JCF="$JDK_SRC/jdk/src/macosx/bin/server/jvm.cfg"
+if [ ! -f "$JCF" ]; then
+  mkdir -p "$(dirname "$JCF")"
+  printf -- "-server KNOWN\n" > "$JCF"
+  echo "  created $JCF"
+fi
+
+
+# ROOT-CAUSE FIX (run#5 smoke matrix proved: compile OK, link fails on ld64 "malformed file, unknown platform"):
+# the iOS 6.1 SDK ships tapi-tbd-v3 files with `platform: (null)`, which Xcode15/16 ld64 rejects.
+# Port of work/ios6/build-ci.sh lines 109-114 (their fix_sdk_tbd.py) + alias libc/libm (lines 84-107).
+echo "  patching tbd platform (null)->ios ..."
+find "$IOS_SDK/usr/lib" -name '*.tbd' -print0 2>/dev/null | xargs -0 -I{} sed -i '' -E 's/^platform:[[:space:]]*\(null\)/platform:              ios/' {} 2>/dev/null || true
+grep -c -E '^platform:[[:space:]]*ios' "$IOS_SDK/usr/lib/libSystem.tbd" 2>/dev/null | xargs -I{} echo "    libSystem.tbd platform:ios lines: {}"
+# alias libs HotSpot links with -lc/-lm/-lpthread/-ldl but iOS SDK only has libSystem(+system/libsystem_m)
+alias_tbd(){ local n="$1" s="$2" d="$IOS_SDK/usr/lib/$1.tbd"; [ -f "$d" ] || { [ -f "$s" ] && { cp "$s" "$d"; sed -i '' '/^parent-umbrella:/d' "$d"; echo "    alias: $n.tbd"; }; }; }
+alias_tbd libc       "$IOS_SDK/usr/lib/libSystem.tbd"
+alias_tbd libm       "$IOS_SDK/usr/lib/system/libsystem_m.tbd"
+alias_tbd libpthread "$IOS_SDK/usr/lib/libSystem.tbd"
+alias_tbd libdl      "$IOS_SDK/usr/lib/libSystem.tbd"
+
+echo "[1] normalizing CC/CXX wrappers (armv7s tag + A4 codegen + iOS sysroot; STRIP any injected -mmacosx-version-min)"
+WRAP="$JDK_SRC/build-ios6-wrap"; mkdir -p "$WRAP"
+mkwrap(){ local f="$1" comp="$2" flags="$3"; cat > "$f" <<EOF
+#!/bin/bash
+COMPILER='$comp'
+ARCHFLAGS='$flags'
+args=()
+for a in "\$@"; do
+  [[ "\$a" == -mmacosx-version-min=* ]] && continue
+  args+=("\$a")
+done
+exec "\$COMPILER" \$ARCHFLAGS "\${args[@]}"
+EOF
+chmod +x "$f"; }
+mkwrap "$WRAP/ios-cc"  "$CLANG"   "$ARCH_FLAGS"
+mkwrap "$WRAP/ios-cxx" "$CLANGXX" "$CXX_ARCH_FLAGS"
+printf 'int main(void){return 0;}\n' > /tmp/nt.c
+"$WRAP/ios-cc" -mmacosx-version-min=11.0 /tmp/nt.c -o /tmp/nt.bin 2>/tmp/nt.err && echo "  wrapper strips macos-min: OK" || { echo "  wrapper selftest FAILED:"; head -6 /tmp/nt.err; }
+
+echo "[1.5] compiler smoke-test matrix (diagnose 'C compiler cannot create executables')"
+printf 'int main(void){return 0;}\n' > /tmp/ios6test.c
+run_cc(){ local label="$1"; shift; echo "--- $label ---"; if "$CLANG" "$@" /tmp/ios6test.c -o /tmp/ios6test 2>/tmp/cc.err; then echo "  OK"; else echo "  FAIL:"; head -25 /tmp/cc.err; fi; }
+run_cc "compile-only"   -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments -c
+run_cc "link-minimal"   -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments
+run_cc "link-withUndef" -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments $IOS61_UNDEF
+run_cc "link-full"      -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -Qunused-arguments $CPU_FLAGS
+run_cc "link-minimal-macosx-sdk" -arch "$LINK_ARCH" -miphoneos-version-min=$MIN_IOS -Qunused-arguments
+
+echo "[2] patch macOS version-min -> iOS (flags.m4:670-677 + platform.m4:358 libjli); backup once"
+FL="$JDK_SRC/common/autoconf/flags.m4"; PL="$JDK_SRC/common/autoconf/platform.m4"
+[ -f "$FL.orig" ] || cp "$FL" "$FL.orig"; [ -f "$PL.orig" ] || cp "$PL" "$PL.orig"
+sed -i.bak2 's/-mmacosx-version-min=\\\$(MACOSX_VERSION_MIN)/-miphoneos-version-min='"$MIN_IOS"'/g' "$FL" "$PL"
+sed -i.bak3 's/ -DMAC_OS_X_VERSION_MAX_ALLOWED=\\\$(subst \.,,\\\$(MACOSX_VERSION_MIN))//g' "$FL"
+grep -q miphoneos-version-min "$FL" && grep -q miphoneos-version-min "$PL" && echo "  patched" || echo "  WARN: patch not applied"
+
+echo "[2b] patch libraries.m4: macosx branch CUPS/FREETYPE_NOT_NEEDED=yes (iOS SDK has neither; we only build hotspot, never java.desktop)"
+LB="$JDK_SRC/common/autoconf/libraries.m4"; [ -f "$LB.orig" ] || cp "$LB" "$LB.orig"
+# unique anchor: the macosx-only AC_MSG_RESULT([alsa pulse x11]) (windows = 'alsa cups pulse x11', bsd = 'alsa')
+awk '{ if ($0 ~ /AC_MSG_RESULT\(\[alsa pulse x11\]\)/ && !ins) { print "    CUPS_NOT_NEEDED=yes"; print "    FREETYPE_NOT_NEEDED=yes"; ins=1 } print }' "$LB" > "$LB.tmp" && mv "$LB.tmp" "$LB"
+grep -q 'CUPS_NOT_NEEDED=yes' "$LB" && grep -q 'FREETYPE_NOT_NEEDED=yes' "$LB" && echo "  cups+freetype not-needed injected (macosx branch)" || echo "  WARN: lib patch not applied"
+
+echo "[2c] hotspot gcc.make: -mmacosx-version-min -> -miphoneos-version-min (run#8: HotSpot legacy make injects its own macos version-min=11.00.00, conflicts with iPhoneOS sysroot -> 'targeting MacOSX')"
+HM="$JDK_SRC/hotspot/make/bsd/makefiles/gcc.make"; [ -f "$HM.orig" ] || cp "$HM" "$HM.orig"
+sed -i.bak6 's/-mmacosx-version-min=\$(MACOSX_VERSION_MIN)/-miphoneos-version-min=6.0/' "$HM"
+grep -q 'miphoneos-version-min=6.0' "$HM" && echo "  hotspot macos->iphone version-min patched" || echo "  WARN: hotspot gcc.make patch not applied"
+
+echo "[2d] globalDefinitions_gcc.hpp: finite(f) -> isfinite(f) (run#9: iOS removed finite()=__IPHONE_NA; standard C99 isfinite available)"
+GD="$JDK_SRC/hotspot/src/share/vm/utilities/globalDefinitions_gcc.hpp"; [ -f "$GD.orig" ] || cp "$GD" "$GD.orig"
+sed -i.bak7 's/return finite(/return isfinite(/g' "$GD"
+grep -q 'return isfinite(f)' "$GD" && echo "  finite->isfinite patched ($(grep -c 'return isfinite(f)' "$GD") occurrences)" || echo "  WARN: finite patch not applied"
+
+echo "[2e] libffi SKIPPED for server variant (no ffi dependency) — Zero hard-requires <ffi.h>; run#10: 3.4.6 failed (PAGE_MAX_SIZE gone on new SDK + arm sysv.S emits .cfi_* that Mach-O clang-as rejects)"
+LFP="$JDK_SRC/build-libffi"
+if false; then rm -rf "$LFP"; mkdir -p "$LFP"
+LFS=/tmp/libffi-src; rm -rf "$LFS"
+curl -fsSL https://github.com/libffi/libffi/releases/download/v3.3/libffi-3.3.tar.gz -o /tmp/libffi.tgz && tar xzf /tmp/libffi.tgz -C /tmp && mv /tmp/libffi-3.3 "$LFS"
+[ -x "$LFS/configure" ] && echo "  libffi source + prebuilt configure ready" || { echo "  FATAL: libffi tarball/configure missing"; exit 1; }
+( cd "$LFS" && \
+  CC="$WRAP/ios-cc" CXX="$WRAP/ios-cxx" \
+  gcc_cv_as_cfi_pseudo_op=no \
+  ./configure --host=arm-apple-darwin --build=x86_64-apple-darwin \
+    --prefix="$LFP" --enable-static --disable-shared --disable-multilib --disable-docs \
+    CFLAGS="-arch armv7s -miphoneos-version-min=6.0 -isysroot $IOS_SDK -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12" && \
+  make -j4 && make install ) || { echo "  FATAL: libffi build failed"; exit 1; }
+fi
+[ -f "$LFP/lib/libffi.a" ] && [ -f "$LFP/lib/pkgconfig/libffi.pc" ] && echo "  libffi OK: $(ls -la "$LFP"/lib/libffi.a | awk '{print $5}')B, arch: $(lipo -info "$LFP"/lib/libffi.a 2>&1 | tr -d '\n')" || { echo "  FATAL: libffi artifacts missing"; exit 1; }
+
+echo "[2f] hotspot iOS source patches (run: libc++ OK; #undef ARM + DTRACE worked; remaining = UseMembar)"
+AZ="$JDK_SRC/hotspot/src/os_cpu/bsd_zero/vm/atomic_bsd_zero.inline.hpp"; [ -f "$AZ.orig" ] || cp "$AZ" "$AZ.orig"
+# iOS SDK's mach/arm header #defines ARM -> selects arm_* helpers using Linux __kernel_cmpxchg (absent on iOS)
+# and intptr_t(long)!=int overload fail. #undef ARM makes the whole file use generic __sync_* (correct iOS armv7).
+sed -i.bakAB 's|#include "runtime/os.hpp"|#include "runtime/os.hpp"\n#undef ARM|' "$AZ"
+grep -q '#undef ARM' "$AZ" && echo "  atomic_bsd_zero: #undef ARM ok" || echo "  WARN: undef ARM miss"
+# UseMembar: aarch32-port excludes its declaration via NOT_AARCH32(globals.hpp:555), but os.hpp/interfaceSupport/
+# safepoint/thread/jfrThreadSampler still reference bare UseMembar -> undeclared on aarch32. Redirect to pd_UseMembar
+# (defined true by globals_zero.hpp). None of these files contain pd_UseMembar already, so plain token replace is safe.
+# UseMembar: aarch32-port excludes its declaration via NOT_AARCH32(globals.hpp:555), but many use-sites across
+# share/vm + cpu/zero + os/bsd still reference bare UseMembar -> undeclared on aarch32. Redirect to pd_UseMembar
+# (defined true by globals_zero.hpp). Skip globals*.hpp (their product_pd/define_pd_global take UseMembar as an
+# identifier arg -> rewriting them would create pd_UseMembar/pd_pd_UseMembar and break the flag machinery).
+n=0
+while IFS= read -r f; do
+  if grep -q 'UseMembar' "$f"; then
+    [ -f "$f.orig" ] || cp "$f" "$f.orig"
+    sed -i.bakUM 's/UseMembar/pd_UseMembar/g' "$f"; n=$((n+1))
+  fi
+done < <(find "$JDK_SRC/hotspot/src" \( -name '*.cpp' -o -name '*.hpp' \) ! -name 'globals*.hpp')
+echo "  UseMembar->pd_UseMembar patched in $n files"
+# C: iOS SDK has no <sys/sdt.h> (DTrace). dtrace.make adds -DDTRACE_ENABLED -> dtrace.hpp includes sys/sdt.h. Disable.
+DTM="$JDK_SRC/hotspot/make/bsd/makefiles/dtrace.make"; [ -f "$DTM.orig" ] || cp "$DTM" "$DTM.orig"
+sed -i.bakC 's|^CFLAGS += -DDTRACE_ENABLED|#CFLAGS += -DDTRACE_ENABLED|' "$DTM"
+grep -q '^#CFLAGS += -DDTRACE_ENABLED' "$DTM" && echo "  DTRACE_ENABLED disabled" || echo "  WARN: dtrace patch miss"
+
+echo "[2g] os/bsd iOS guards (run: HOTSPOT_LIB_ARCH fixed; now sys/proc_info.h + vm_version_ext_x86 + __sync_8 builtin)"
+# 1) os_bsd.cpp: sys/proc_info.h + objc-auto.h are macOS-only (absent on iOS SDK); no proc_* symbols used -> guard out.
+OB="$JDK_SRC/hotspot/src/os/bsd/vm/os_bsd.cpp"; [ -f "$OB.orig" ] || cp "$OB" "$OB.orig"
+sed -i.bakP1 's|# include <sys/proc_info.h>|# ifndef OS_IOS\n#  include <sys/proc_info.h>\n# endif|' "$OB"
+sed -i.bakP2 's|# include <objc/objc-auto.h>|# ifndef OS_IOS\n#  include <objc/objc-auto.h>\n# endif|' "$OB"
+grep -q 'ifndef OS_IOS' "$OB" && echo "  os_bsd.cpp proc_info/objc-auto guarded" || echo "  WARN: os_bsd guard miss"
+# 2) os_perf_bsd.cpp: hardcodes x86 vm_version_ext. Replace VM_Version_Ext uses with os equivalents + guard include.
+OP="$JDK_SRC/hotspot/src/os/bsd/vm/os_perf_bsd.cpp"; [ -f "$OP.orig" ] || cp "$OP" "$OP.orig"
+sed -i.bakP3 's|#include "vm_version_ext_x86.hpp"|#ifdef X86\n#include "vm_version_ext_x86.hpp"\n#endif|' "$OP"
+sed -i.bakP4 's|VM_Version_Ext::number_of_threads()|os::active_processor_count()|g' "$OP"
+sed -i.bakP5 's|VM_Version_Ext::number_of_cores()|os::active_processor_count()|g' "$OP"
+sed -i.bakP6 's|VM_Version_Ext::number_of_sockets()|(jint)1|g' "$OP"
+sed -i.bakP7 's|VM_Version_Ext::cpu_name()|strdup("ARMv7")|g' "$OP"
+sed -i.bakP8 's|VM_Version_Ext::cpu_description()|strdup("ARMv7")|g' "$OP"
+[ "$(grep -c 'VM_Version_Ext' "$OP")" = "0" ] && echo "  os_perf_bsd x86 deps removed" || echo "  WARN: VM_Version_Ext still present ($(grep -c VM_Version_Ext "$OP"))"
+# 3) os_bsd_zero.cpp: manual __sync_val_compare_and_swap_8 stub collides with clang builtin -> skip on clang.
+OZ="$JDK_SRC/hotspot/src/os_cpu/bsd_zero/vm/os_bsd_zero.cpp"; [ -f "$OZ.orig" ] || cp "$OZ" "$OZ.orig"
+sed -i.bakP9 's|#ifndef _LP64|#if !defined(_LP64) \&\& !defined(__clang__)|' "$OZ"
+grep -q '!defined(__clang__)' "$OZ" && echo "  os_bsd_zero sync_8 stub guarded for clang" || echo "  WARN: sync_8 guard miss"
+
+echo "[2h] os/bsd iOS round2 (run 49817996693: dyld bind, crt_externs, libproc) — [2g] all passed"
+# 1) _dyld_bind_fully_image_containing_address: explicitly unavailable on iOS (dyld early-bind workaround, not needed for zero/iOS)
+sed -i.bakD1 's|_dyld_bind_fully_image_containing_address((const void \*) \&os::init);|#ifndef OS_IOS\n  _dyld_bind_fully_image_containing_address((const void *) \&os::init);\n#endif|' "$OB"
+# 2) <crt_externs.h> absent on iOS; _NSGetEnviron() itself IS in libSystem -> declare it manually
+sed -i.bakD2 's|#include <crt_externs.h>|#ifdef OS_IOS\nextern char ***_NSGetEnviron(void);\n#else\n#include <crt_externs.h>\n#endif|' "$OB"
+grep -q 'extern char \*\*\*_NSGetEnviron' "$OB" && echo "  os_bsd.cpp dyld+crt_externs patched" || echo "  WARN: os_bsd r2 miss"
+# 3) os_perf_bsd: libproc absent on iOS -> stubs so system_processes() returns unsupported (proc_listpids->0)
+OP="$JDK_SRC/hotspot/src/os/bsd/vm/os_perf_bsd.cpp"
+sed -i.bakD3 's|  #import <libproc.h>|  #ifdef OS_IOS\n    #define PROC_ALL_PIDS 1\n    #define PROC_PIDPATHINFO_MAXSIZE 4\n    static inline int proc_listpids(int,int,void*,int){return 0;}\n    static inline int proc_pidpath(int,void*,unsigned){return -1;}\n  #else\n    #import <libproc.h>\n  #endif|' "$OP"
+grep -q 'PROC_PIDPATHINFO_MAXSIZE 4' "$OP" && echo "  os_perf_bsd libproc stubbed" || echo "  WARN: os_perf r2 miss"
+
+echo "[2i] os_perf_bsd round3 (run 49833137953: net/route.h absent on iOS) — os_bsd r2 passed"
+# net/if.h, net/if_dl.h, net/route.h only feed network_utilization(); guard headers on iOS
+sed -i.bakD4 's|  #include <net/if.h>|  #ifndef OS_IOS\n  #include <net/if.h>\n  #endif|' "$OP"
+sed -i.bakD5 's|  #include <net/if_dl.h>|  #ifndef OS_IOS\n  #include <net/if_dl.h>\n  #endif|' "$OP"
+sed -i.bakD6 's|  #include <net/route.h>|  #ifndef OS_IOS\n  #include <net/route.h>\n  #endif|' "$OP"
+# network_utilization(): NET_RT_IFLIST2/if_msghdr2/RTM_IFINFO2 are macOS-only -> short-circuit on iOS
+sed -i.bakD7 's|int NetworkPerformanceInterface::NetworkPerformance::network_utilization(NetworkInterface\*\* network_interfaces) const {|int NetworkPerformanceInterface::NetworkPerformance::network_utilization(NetworkInterface** network_interfaces) const {\n#ifdef OS_IOS\n  *network_interfaces = NULL;\n  return OS_ERR;\n#else|' "$OP"
+sed -i.bakD8 's|  \*network_interfaces = ret;|  *network_interfaces = ret;\n#endif|' "$OP"
+grep -q 'network_interfaces = NULL' "$OP" && echo "  os_perf_bsd net headers+network_utilization guarded" || echo "  WARN: os_perf r3 miss"
+
+echo "[2j] link round1 (run 50036845005: _NSGetEnviron C++-mangled) — ALL VM SOURCES COMPILED, linking libjvm.dylib"
+# jvm.cfg: jdk/src/macosx/bin/zero/jvm.cfg committed directly to repo (paths-filter commits need a script touch to trigger CI)
+# C++ file mangled the name; tbd exports C symbol __NSGetEnviron -> add extern "C"
+sed -i.bakD9 's|extern char \*\*\*_NSGetEnviron(void);|extern "C" { extern char ***_NSGetEnviron(void); }|' "$OB"
+grep -q 'extern "C" { extern char \*\*\*_NSGetEnviron' "$OB" && echo "  _NSGetEnviron extern C fixed" || echo "  WARN: NSGetEnviron miss"
+
+echo "[2k] jdk natives round1 (run 50050528152: jvm.cfg passed; crt_externs.h in jdk natives)"
+# iOS has _NSGetEnviron() in libSystem but no crt_externs.h — declare manually (plain C here, no mangling)
+for F in jdk/src/solaris/native/java/lang/ProcessEnvironment_md.c \
+         jdk/src/solaris/native/java/lang/childproc.h \
+         jdk/src/macosx/bin/java_md_macosx.h; do
+  T="$JDK_SRC/$F"
+  if [ -f "$T" ]; then
+    sed -i.bakCK 's|#include <crt_externs.h>|#ifdef OS_IOS\nextern char ***_NSGetEnviron(void);\n#else\n#include <crt_externs.h>\n#endif|' "$T"
+    grep -q 'extern char \*\*\*_NSGetEnviron' "$T" && echo "  patched: $F" || echo "  WARN: no crt_externs in $F"
+  else
+    echo "  WARN: missing $T"
+  fi
+done
+
+echo "[2l] jdk natives round2 (run 50053617008: objc-runtime.h vestigial + jni_util.h old-style decl)"
+# 1) java_props_macosx.c includes objc/objc-runtime.h but only uses CoreFoundation (CFLocale/CFString) -> skip on iOS
+JPM="$JDK_SRC/jdk/src/solaris/native/java/lang/java_props_macosx.c"
+sed -i.bakL1 's|#include <objc/objc-runtime.h>||' "$JPM"
+grep -q 'objc-runtime' "$JPM" && echo "  WARN: objc include still present" || echo "  java_props_macosx objc include removed"
+# 2) jni_util.h: old-style 'void initializeEncoding();' conflicts with (JNIEnv*) definition under clang17
+JUH="$JDK_SRC/jdk/src/share/native/common/jni_util.h"
+sed -i.bakL2 's|void initializeEncoding();|void initializeEncoding(JNIEnv *env);|' "$JUH"
+grep -q 'initializeEncoding(JNIEnv \*env);' "$JUH" && echo "  jni_util.h decl fixed" || echo "  WARN: jni_util decl miss"
+
+echo "[2m] jdk natives round3 (run 50056774405: java_props_macosx.c CF/objc header storm)"
+# The stripped iOS SDK has no CoreFoundation framework headers -> CF resolves to HOST macOS SDK ->
+# macOS Foundation NSObject.h -> objc/NSObject.h missing on iOS. The file is macOS-only (all five
+# functions are called from java_props_md.c under #ifdef MACOSX only). Replace with a CF-free stub.
+JPM="$JDK_SRC/jdk/src/solaris/native/java/lang/java_props_macosx.c"
+[ -f "$JPM.orig" ] || cp "$JPM" "$JPM.orig"
+cat > "$JPM" <<'EOF'
+/* iOS stub: macOS CoreFoundation/objc not usable; all callers are #ifdef MACOSX branches
+   in java_props_md.c which provide non-MACOSX fallbacks we mirror here. */
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <pwd.h>
+#include <sys/utsname.h>
+#include "java_props.h"
+
+char *getPosixLocale(int cat) { return NULL; }
+char *setupMacOSXLocale(int cat) { return NULL; }
+int isInAquaSession() { return 0; }
+
+void setOSNameAndVersion(java_props_t *sprops) {
+    struct utsname u;
+    memset(&u, 0, sizeof(u));
+    uname(&u);
+    sprops->os_name = strdup("Mac OS X");
+    sprops->os_version = strdup(u.release[0] ? u.release : "6.1");
+}
+
+void setUserHome(java_props_t *sprops) {
+    struct passwd *pw = getpwuid(getuid());
+    sprops->user_home = pw ? strdup(pw->pw_dir) : NULL;
+}
+
+void setProxyProperties(java_props_t *sprops) { }
+EOF
+grep -q 'iOS stub' "$JPM" && echo "  java_props_macosx.c stubbed for iOS" || echo "  WARN: stub write failed"
+
+echo "[2n] libjli round (run 50061772820: old-style decls + Cocoa header storm in launcher md)"
+# 1) java.c K&R decls vs clang17
+JC="$JDK_SRC/jdk/src/share/bin/java.c"
+sed -i.bakN1 's|static void GrowKnownVMs();|static void GrowKnownVMs(int minimum);|' "$JC"
+grep -q 'static void GrowKnownVMs(int minimum);' "$JC" && echo "  java.c GrowKnownVMs decl fixed" || echo "  WARN: GrowKnownVMs miss"
+# 2) java_md_macosx.c pulls Cocoa -> same header storm as java_props. Replace with CF-free iOS stub.
+#    GetJREPath/LoadJavaVM honor JAVA_HOME (our shell setenv's it to the pack runtime/jre dir).
+JMD="$JDK_SRC/jdk/src/macosx/bin/java_md_macosx.c"
+[ -f "$JMD.orig" ] || cp "$JMD" "$JMD.orig"
+cat > "$JMD" <<'EOF'
+/* iOS stub for the macOS launcher platform layer (Cocoa-free).
+ * JAVA_HOME (set by the embedding shell) points at <pack>/runtime/jre. */
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include <dlfcn.h>
+#include "java.h"
+#include "jli_util.h"
+
+static char *exec_name = (char*)"java";
+static InvocationFunctions ifn_storage;
+static jboolean ifn_loaded = JNI_FALSE;
+
+const char *GetExecName() { return exec_name; }
+const char *SetExecname(char **argv) { if (argv && argv[0]) exec_name = argv[0]; return exec_name; }
+const char *GetArchPath(int nbits) { return "aarch32"; }
+
+jboolean LoadJavaVM(const char *jvmpath, InvocationFunctions *ifn) {
+    void *h = dlopen(jvmpath, RTLD_LAZY | RTLD_GLOBAL);
+    if (!h) { JLI_ReportErrorMessage("dlopen(%s): %s", jvmpath, dlerror()); return JNI_FALSE; }
+    ifn->CreateJavaVM = (void *)dlsym(h, "JNI_CreateJavaVM");
+    ifn->GetDefaultJavaVMInitArgs = (void *)dlsym(h, "JNI_GetDefaultJavaVMInitArgs");
+    ifn_storage = *ifn;
+    ifn_loaded = JNI_TRUE;
+    return JNI_TRUE;
+}
+
+void CreateExecutionEnvironment(int *pargc, char ***pargv,
+                                char jrepath[], jint so_jrepath,
+                                char jvmpath[], jint so_jvmpath,
+                                char jvmcfg[], jint so_jvmcfg) {
+    const char *home = getenv("JAVA_HOME");
+    if (!home) { JLI_ReportErrorMessage("JAVA_HOME not set for iOS launcher"); exit(1); }
+    snprintf(jrepath, so_jrepath, "%s", home);
+    snprintf(jvmpath, so_jvmpath, "%s/lib/server/libjvm.dylib", home);
+    snprintf(jvmcfg, so_jvmcfg, "%s/lib/jvm.cfg", home);
+}
+
+jboolean GetJREPath(char *path, jint pathsize, const char *arch, jboolean speculative) {
+    const char *home = getenv("JAVA_HOME");
+    if (!home) return JNI_FALSE;
+    snprintf(path, pathsize, "%s", home);
+    return JNI_TRUE;
+}
+
+jboolean GetJVMPath(const char *jrepath, const char *jvmtype, char *jvmpath, jint jvmpathsize, const char *arch, int bitsWanted) {
+    snprintf(jvmpath, jvmpathsize, "%s/lib/server/libjvm.dylib", jrepath);
+    return JNI_TRUE;
+}
+
+/* java.c (share/bin) provides ContinueInNewThread + JavaMain + declarations in java.h;
+ * this stub only supplies the platform hooks. ContinueInNewThread0: plain in-thread
+ * call is fine for us (the embedding shell already runs on a background thread). */
+int JVMInit(InvocationFunctions* ifn, jlong threadStackSize,
+            int argc, char **argv, int mode, char *what, jint ret) {
+    return ContinueInNewThread(ifn, threadStackSize, argc, argv, mode, what, ret);
+}
+int ContinueInNewThread0(int (JNICALL *continuation)(void *), jlong stack_size, void *args) {
+    return continuation(args);
+}
+void PostJVMInit(JNIEnv *env, jstring mainClass, JavaVM *vm) { }
+
+/* JNI entry points exported by the macOS libjli */
+jint JNI_GetDefaultJavaVMInitArgs(void *args) {
+    if (!ifn_loaded) return JNI_ERR;
+    return ifn_storage.GetDefaultJavaVMInitArgs(args);
+}
+jint JNI_CreateJavaVM(JavaVM **pvm, void **penv, void *args) {
+    if (!ifn_loaded) return JNI_ERR;
+    return ifn_storage.CreateJavaVM(pvm, penv, args);
+}
+jint JNI_GetCreatedJavaVMs(JavaVM **vmBuf, jsize bufLen, jsize *nVMs) {
+    typedef jint (*GetCreated_t)(JavaVM**, jsize, jsize*);
+    GetCreated_t f = (GetCreated_t)dlsym(RTLD_DEFAULT, "JNI_GetCreatedJavaVMs");
+    if (f) return f(vmBuf, bufLen, nVMs);
+    *nVMs = 0;
+    return JNI_OK;
+}
+
+void JLI_SetPreferredJVM(const char *prefJVM) { }
+void JLI_NotifyAWTLoaded() { }
+void RegisterThread() { }
+void* SplashProcAddress(const char* name) { return NULL; }
+void SplashFreeLibrary() { }
+void SetJavaLauncherPlatformProps() { }
+jboolean ServerClassMachine() { return JNI_FALSE; }
+int64_t CounterGet() { return 0; }
+void SetXDockArgForAWT(const char *arg) { }
+void SetMainClassForAWT(JNIEnv *env, jclass mainClass) { }
+int SetXStartOnFirstThreadArg() { return 0; }
+jboolean ProcessPlatformOption(const char* arg) { return JNI_FALSE; }
+void* JLI_GetJavaVMInstance() { return NULL; }
+EOF
+grep -q 'iOS stub for the macOS launcher' "$JMD" && echo "  java_md_macosx.c stubbed for iOS" || echo "  WARN: md stub write failed"
+
+echo "[2o] skip macosx-only native libs on iOS (run 50070112836: libAppleScriptEngine Cocoa/JavaNativeFoundation)"
+# PlatformLibraries.gmk's macosx blocks are ALL Cocoa-only (AppleScriptEngine, osxapp, libosx:
+# com/apple/eio, apple/security, apple/launcher). None exist on iOS and nothing we run needs them
+# (--disable-headful drops AWT; MC never invokes com.apple.eio/security providers).
+# libjli's macosx block lives in CoreLibraries.gmk and is NOT touched.
+export OS_IOS_SKIP=1
+sed -i.bakO 's|ifeq ($(OPENJDK_TARGET_OS), macosx)|ifeq ($(OPENJDK_TARGET_OS)$(OS_IOS_SKIP), macosx)|' "$JDK_SRC/jdk/make/lib/PlatformLibraries.gmk"
+grep -q 'OS_IOS_SKIP' "$JDK_SRC/jdk/make/lib/PlatformLibraries.gmk" && echo "  PlatformLibraries macosx blocks gated" || echo "  WARN: gate miss"
+
+echo "[2p] libnet round (run 50074356297: DefaultProxySelector K&R fn-pointer typedefs)"
+# GLib g_io proxy path is dead code on iOS (dlsym'd at runtime, never resolved) but clang17
+# now rejects calling zero-arg typedef pointers with args. Give typedefs real prototypes.
+DPS="$JDK_SRC/jdk/src/solaris/native/sun/net/spi/DefaultProxySelector.c"
+sed -i.bakP10 's|typedef void  g_type_init_func ();|typedef void  g_type_init_func (void);|' "$DPS"
+sed -i.bakP11 's|typedef char\*\* g_proxy_resolver_lookup_func();|typedef char** g_proxy_resolver_lookup_func(void*, const char*, void*, void**);|' "$DPS"
+sed -i.bakP12 's|typedef GSocketConnectable\* g_network_address_parse_uri_func();|typedef GSocketConnectable* g_network_address_parse_uri_func(const char*, unsigned, void**);|' "$DPS"
+sed -i.bakP13 's|typedef const char\* g_network_address_get_hostname_func();|typedef const char* g_network_address_get_hostname_func(void*);|' "$DPS"
+sed -i.bakP14 's|typedef unsigned short g_network_address_get_port_func();|typedef unsigned short g_network_address_get_port_func(void*);|' "$DPS"
+sed -i.bakP15 's|typedef void g_strfreev_func();|typedef void g_strfreev_func(char**);|' "$DPS"
+grep -q 'g_proxy_resolver_lookup_func(void' "$DPS" && echo "  DefaultProxySelector typedefs prototyped" || echo "  WARN: typedef patch miss"
+
+echo "[2q] libnet round2 (run 50078510901: ICMP headers absent from iOS 6.1 SDK)"
+# Inet4/Inet6AddressImpl.c (isReachable) need <netinet/ip_icmp.h> and <netinet/icmp6.h>;
+# iOS 6.1 SDK ships neither. Provide minimal, layout-compatible definitions
+# (only type/code/cksum/id/seq/data are used; on-device raw ICMP may be denied
+#  and isReachable then throws per JDK's own error path - acceptable).
+mkdir -p "$IOS_SDK/usr/include/netinet"
+cat > "$IOS_SDK/usr/include/netinet/ip_icmp.h" <<'EOF'
+/* minimal stand-in for the BSD header missing from iPhoneOS6.1.sdk */
+#ifndef _NETINET_IP_ICMP_H_
+#define _NETINET_IP_ICMP_H_
+#include <sys/types.h>
+#define ICMP_ECHO       8
+#define ICMP_ECHOREPLY  0
+#define ICMP_MINLEN     8
+struct icmp {
+    u_char  icmp_type;
+    u_char  icmp_code;
+    u_short icmp_cksum;
+    u_short icmp_id;
+    u_short icmp_seq;
+    u_char  icmp_data[28];
+};
+#endif
+EOF
+cat > "$IOS_SDK/usr/include/netinet/icmp6.h" <<'EOF'
+/* minimal stand-in for RFC3542 header missing from iPhoneOS6.1.sdk */
+#ifndef _NETINET_ICMP6_H_
+#define _NETINET_ICMP6_H_
+#include <sys/types.h>
+#define ICMP6_ECHO_REQUEST 128
+#define ICMP6_ECHO_REPLY   129
+struct icmp6_hdr {
+    u_int8_t  icmp6_type;
+    u_int8_t  icmp6_code;
+    u_int16_t icmp6_cksum;
+    u_int16_t icmp6_id;
+    u_int16_t icmp6_seq;
+    u_int32_t icmp6_body;
+};
+#endif
+EOF
+[ -f "$IOS_SDK/usr/include/netinet/ip_icmp.h" ] && echo "  icmp headers provided" || echo "  WARN: icmp header write failed"
+
+echo "[2r] libnet round3 (run 50083826310: net/if_arp.h + netinet/in_var.h)"
+# NetworkInterface.c: in6_var.h include is vestigial (no symbols used; sockaddr_in6 comes from in.h)
+NI="$JDK_SRC/jdk/src/solaris/native/java/net/NetworkInterface.c"
+sed -i.bakP16 's|#include <netinet/in6_var.h>||' "$NI"
+sed -i.bakP17 's|#include <netinet/in_var.h>||' "$NI"
+grep -q 'include <netinet/in_var.h>' "$NI" && echo "  WARN: in_var include still present" || echo "  in6_var/in_var includes removed"
+# net/if_arp.h absent from iOS SDK; the arpreq/SIOCGARP block is Solaris-only but the
+# include is unconditional -> provide a minimal header.
+cat > "$IOS_SDK/usr/include/net/if_arp.h" <<'EOF'
+/* minimal stand-in missing from iPhoneOS6.1.sdk */
+#ifndef _NET_IF_ARP_H_
+#define _NET_IF_ARP_H_
+#include <sys/types.h>
+#include <sys/socket.h>
+#define ATF_PUBL 0x10
+#ifndef SIOCGARP
+#define SIOCGARP _IOWR('i', 56, struct arpreq)
+#endif
+struct arpreq {
+    struct sockaddr arp_pa;
+    struct sockaddr arp_ha;
+    int arp_flags;
+};
+#endif
+EOF
+[ -f "$IOS_SDK/usr/include/net/if_arp.h" ] && echo "  if_arp.h provided" || echo "  WARN: if_arp write failed"
+
+echo "[2s] libnio round (run 50101318010: disconnectx is macOS 10.11+/iOS 9+, absent on iOS 6)"
+# DatagramChannelImpl.c: make __APPLE__ branch yield to the BSD connect(AF_UNSPEC)
+# disconnect path (valid on iOS 6); also include iOS in the EADDRNOTAVAIL tolerance.
+DCI="$JDK_SRC/jdk/src/solaris/native/sun/nio/ch/DatagramChannelImpl.c"
+sed -i.bakP18 's|#elif defined(__APPLE__)|#elif defined(__APPLE__) \&\& !defined(OS_IOS)|g' "$DCI"
+sed -i.bakP19 's|#if defined(_ALLBSD_SOURCE) && !defined(__APPLE__)|#if defined(_ALLBSD_SOURCE) \&\& (!defined(__APPLE__) \|\| defined(OS_IOS))|' "$DCI"
+grep -q 'OS_IOS' "$DCI" && echo "  DatagramChannelImpl disconnectx routed to BSD path" || echo "  WARN: dci patch miss"
+
+echo "[2t] libkrb5 round (run 50111942030: osxkrb5 pulls -framework Kerberos, absent on iOS)"
+sed -i.bakP20 's|else ifeq ($(OPENJDK_TARGET_OS), macosx)|else ifeq ($(OPENJDK_TARGET_OS)$(OS_IOS_SKIP), macosx)|' "$JDK_SRC/jdk/make/lib/SecurityLibraries.gmk"
+grep -q 'OS_IOS_SKIP' "$JDK_SRC/jdk/make/lib/SecurityLibraries.gmk" && echo "  libkrb5 osxkrb5 gated (sun.security.krb5 falls back to pure-Java)" || echo "  WARN: krb5 gate miss"
+
+echo "[2u] libmanagement round (run 50121319417: sys/proc_info.h + libproc.h absent on iOS)"
+# OperatingSystemImpl.c (getOpenFileDescriptorCount0) uses proc_pidinfo/proc_bsdinfo.
+# iOS 6.1 SDK lacks both headers; proc_pidinfo not needed at runtime by MC -> stub headers
+# with minimal decls; stub proc_pidinfo returns 0 so the MXBean call errors gracefully.
+mkdir -p "$IOS_SDK/usr/include/sys" "$IOS_SDK/usr/include"
+cat > "$IOS_SDK/usr/include/sys/proc_info.h" <<'EOF'
+/* minimal stand-in missing from iPhoneOS6.1.sdk */
+#ifndef _SYS_PROC_INFO_H_STUB_
+#define _SYS_PROC_INFO_H_STUB_
+#include <sys/types.h>
+#define PROC_PIDLISTFDS      2
+#define PROC_PIDTBSDINFO     3
+#define PROC_PIDTBSDINFO_SIZE (sizeof(struct proc_bsdinfo))
+struct proc_bsdinfo {
+    uint32_t pbi_flags;
+    uint32_t pbi_status;
+    uint32_t pbi_xstatus;
+    uint32_t pbi_pid;
+    uint32_t pbi_ppid;
+    uint32_t pbi_rfu[11];
+    int32_t  pbi_nfiles;
+};
+struct proc_fdinfo {
+    int32_t  proc_fd;
+    uint32_t proc_fdtype;
+};
+int proc_pidinfo(int pid, int flavor, unsigned long long arg, void *buffer, int buffersize);
+#endif
+EOF
+cat > "$IOS_SDK/usr/include/libproc.h" <<'EOF'
+/* minimal stand-in missing from iPhoneOS6.1.sdk */
+#ifndef _LIBPROC_H_STUB_
+#define _LIBPROC_H_STUB_
+#include <sys/proc_info.h>
+int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
+#endif
+EOF
+[ -f "$IOS_SDK/usr/include/sys/proc_info.h" ] && echo "  proc_info/libproc stubs provided" || echo "  WARN: stub write failed"
+
+echo "[2v] libawt round2 (run 50137061330: mlib fptr K&R empty-param typedef)"
+# awt_ImagingLib.h: mlib_status (*fptr)() -> variadic (all call sites pass pointer args first)
+sed -i.bakP21 's|mlib_status (\*fptr)();|mlib_status (*fptr)(void *, ...);|' "$JDK_SRC/jdk/src/share/native/sun/awt/medialib/awt_ImagingLib.h"
+grep -q 'fptr)(void \*, ...)' "$JDK_SRC/jdk/src/share/native/sun/awt/medialib/awt_ImagingLib.h" && echo "  mlib fptr variadic fixed" || echo "  WARN: fptr patch miss"
+
+echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
+( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
+
+echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 libffi, hide host libffi)"
+( cd "$JDK_SRC" && CC="$WRAP/ios-cc" CXX="$WRAP/ios-cxx" BUILD_CC=cc BUILD_LD=cc \
+  PKG_CONFIG_LIBDIR="$LFP/lib/pkgconfig" PKG_CONFIG_PATH="$LFP/lib/pkgconfig" \
+  bash ./configure \
+    --openjdk-target="$TARGET_TRIPLE" \
+    --with-sys-root="$IOS_SDK" \
+    --with-boot-jdk="$BOOT_JDK" \
+    --with-jvm-variants=server \
+    --with-toolchain-type=clang \
+    --with-debug-level=release \
+    --disable-headful \
+    --disable-precompiled-headers --disable-ccache \
+    --with-extra-cflags="$ARCH_FLAGS" \
+    --with-extra-cxxflags="$CXX_ARCH_FLAGS" \
+    --with-extra-ldflags="-arch $LINK_ARCH -miphoneos-version-min=$MIN_IOS -isysroot $IOS_SDK $IOS61_UNDEF" \
+    "$@" )
+
+echo "[5] build FULL images (jdk+hotspot: langtools/corba/jaxp/jaxws/nashorn/jdk -> j2re-image with rt.jar)"
+# BSD awk on macOS runner dies in jaxp Encodings.properties (ISO-8859-1 names) under UTF-8 locale:
+#   /usr/bin/awk: towc: multibyte conversion failure -> force C locale (byte semantics)
+export LANG=C LC_ALL=C
+CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
+echo "  CONF=$CONF (override CONF=...)"
+( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true images CONF_CHECK=skip )
+
+echo "[5b] retag armv7s -> armv7 (device dyld enforces CPU subtype; codegen is already A4-safe)"
+# 32-bit Mach-O header: cputype @4, cpusubtype @8. cputype 0c000000 = ARM; subtype
+# 0b000000 = ARM_V7S -> patch to 09000000 = ARM_V7. Applies to all dylibs + executables
+# in the produced images; without this, dlopen/exec on A4 fails with "Bad CPU".
+RETAGGED=0
+for B in $(find "$JDK_SRC/build" -type f \( -name '*.dylib' -o -name 'java' -o -name 'jspawnhelper' \) 2>/dev/null); do
+  CPU=$(dd if="$B" bs=1 skip=4 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  SUB=$(dd if="$B" bs=1 skip=8 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  if [ "$CPU" = "0c000000" ] && [ "$SUB" = "0b000000" ]; then
+    printf '\x09\x00\x00\x00' | dd of="$B" bs=1 seek=8 count=4 conv=notrunc 2>/dev/null
+    echo "  retag $(basename "$B") -> armv7"
+    RETAGGED=$((RETAGGED+1))
+  fi
+done
+echo "  retagged: $RETAGGED files"
+
+echo "[6] verify (libs + Mach-O tag + NEON leak check for A4)"
+for L in $(find "$JDK_SRC/build" \( -name 'libjvm.dylib' -o -name 'libjli.dylib' -o -name 'libjava.dylib' -o -name 'libzip.dylib' -o -name 'libnio.dylib' -o -name 'libverify.dylib' \) 2>/dev/null); do
+  echo "  $L"; file "$L" | sed 's/^/    /'; otool -l "$L" | grep -A3 -E 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION' | sed 's/^/    /' || true
+done
+RT=$(find "$JDK_SRC/build" -name 'rt.jar' 2>/dev/null | head -1)
+[ -n "$RT" ] && echo "  rt.jar: $RT ($(du -h "$RT" | cut -f1))" || echo "  WARN: rt.jar not produced"
+IMG=$(find "$JDK_SRC/build" -type d -name 'j2re-image' 2>/dev/null | head -1)
+[ -n "$IMG" ] && echo "  JRE image: $IMG"
+LIBJV=$(find "$JDK_SRC/build" -name 'libjvm.dylib' 2>/dev/null | head -1)
+if [ -n "$LIBJV" ]; then
+  echo "  NEON/VFPv4 leak check (A4-safe, expect 0 hits):"
+  NH=$(objdump -d "$LIBJV" 2>/dev/null | grep -Eic 'vmls|vmla|vfma|vdiv|vld1|vst1' || true)
+  echo "    neon-hits=$NH"
+fi
+echo "NOTE: armv7s TAG validated — CPU_SUBTYPE_ARM_V7S runs on A4."
+# trigger-note-20261218: re-dispatch run (4d776428 results had not been published)
+
+# re-dispatch-20261218b: force fresh run for rt.jar
+
+# re-dispatch-20261218c

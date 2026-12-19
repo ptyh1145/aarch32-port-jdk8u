@@ -1,0 +1,107 @@
+name: build-jdk8-server-ios
+
+# P1: HotSpot SERVER variant (real aarch32 CPU backend -> JIT) instead of ZERO.
+# Same runner / SDK / wrapper pipeline as build-jdk8-zero-ios; results are pushed
+# to a DEDICATED branch (ci-results-server) so the two variants never race.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "build-server-ios6-v1.sh"
+      - ".github/workflows/build-jdk8-server-ios.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers; xcodebuild -version || true
+          echo "clang=$(xcrun --sdk macosx -f clang)"; clang --version | head -1
+
+      - name: Install autoconf only
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install autoconf || true
+
+      - name: Boot JDK 8 (host, x86_64) for cross build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          architecture: x64
+
+      - name: Provide iOS 6.1 SDK
+        env:
+          IOS6_SDK_URL: ${{ secrets.IOS6_SDK_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p sdk
+          if [ -d sdk/iPhoneOS6.1.sdk ]; then echo "have sdk dir";
+          elif [ -f sdk/iPhoneOS6.1.sdk.tar.gz ]; then tar -xzf sdk/iPhoneOS6.1.sdk.tar.gz -C sdk;
+          elif [ -n "${IOS6_SDK_URL:-}" ]; then curl -fL --retry 3 -o /tmp/ios61.tar.gz "$IOS6_SDK_URL"; tar -xzf /tmp/ios61.tar.gz -C sdk;
+          else echo "::error::no iPhoneOS6.1.sdk (commit tar.gz or set IOS6_SDK_URL)"; exit 1; fi
+          test -f sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd
+          grep -q armv7 sdk/iPhoneOS6.1.sdk/usr/lib/libSystem.tbd && echo "armv7 slice OK"
+
+      - name: Build (Server/aarch32, armv7s/iOS6.1)
+        env:
+          JDK_SRC: ${{ github.workspace }}
+          IOS_SDK: ${{ github.workspace }}/sdk/iPhoneOS6.1.sdk
+          BOOT_JDK: ${{ env.JAVA_HOME }}
+        run: |
+          set -o pipefail
+          chmod +x build-server-ios6-v1.sh
+          ./build-server-ios6-v1.sh 2>&1 | tee /tmp/build.log
+
+      - name: Verify artifact
+        if: always()
+        run: |
+          LIB=$(find build -name libjvm.dylib 2>/dev/null | head -1)
+          if [ -n "$LIB" ]; then file "$LIB"; lipo -info "$LIB";
+            otool -l "$LIB" | grep -A3 -E 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION' || true;
+          else echo "no libjvm.dylib"; fi
+          RT=$(find build -name rt.jar 2>/dev/null | head -1)
+          [ -n "$RT" ] && du -h "$RT" || echo "no rt.jar"
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jdk8-server-ios61
+          path: |
+            build/**/libjvm.dylib
+            build/**/libjli.dylib
+          if-no-files-found: warn
+
+      - name: Publish results to ci-out/
+        if: always()
+        env:
+          GH_TOKEN_PUSH: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          mkdir -p ci-out
+          if [ -f /tmp/build.log ]; then
+            awk 'length($0)>600 { printf "%s ...[trunc %d]\n", substr($0,1,600), length($0)-600; next } { print }' \
+              /tmp/build.log > ci-out/build.log
+          else echo "(no log)" > ci-out/build.log; fi
+          STATUS=failure
+          LIB=$(find build -name libjvm.dylib 2>/dev/null | head -1)
+          [ -n "$LIB" ] && { gzip -9 -c "$LIB" > ci-out/libjvm.dylib.gz; file "$LIB" > ci-out/artifact-info.txt 2>&1; }
+          RT=$(find build -name rt.jar 2>/dev/null | head -1)
+          [ -n "$RT" ] && [ -n "$LIB" ] && STATUS=success
+          { echo "status=$STATUS"; echo "commit=$GITHUB_SHA"; echo "run=$GITHUB_RUN_ID";
+            echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID";
+            echo "time=$(date -u +%FT%TZ)"; echo "xcode=$(xcodebuild -version 2>/dev/null|head -1)"; } > ci-out/status.txt
+          git config user.name "astral-ios6-ci"; git config user.email "ci@localhost.local"
+          git add -f ci-out; git commit -m "ci: jdk8-server $GITHUB_SHA [skip ci]" || echo "no changes"
+          git push --force origin "HEAD:ci-results-server" || echo "push to ci-results-server failed (non-fatal)"
