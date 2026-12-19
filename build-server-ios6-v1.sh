@@ -66,6 +66,14 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     P="$JDK_SRC/hotspot/src/cpu/aarch32/vm/$F"
     [ -f "$P" ] && sed -i.bakGA "s/TARGET_OS_ARCH_linux_aarch32/TARGET_OS_ARCH_bsd_aarch32/g" "$P" && echo "  guard renamed: cpu/$F"
   done
+  # os_cpu/bsd_aarch32 files are Linux-derived: bytes_linux_aarch32.inline.hpp uses
+  # <byteswap.h> + bswap_*(Linux-only). Map to iOS/macOS equivalents.
+  BW="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/bytes_linux_aarch32.inline.hpp"
+  if [ -f "$BW" ]; then
+    sed -i 's|#include <byteswap.h>|#include <libkern/OSByteOrder.h>|' "$BW"
+    sed -i 's|bswap_16(|OSSwapLittleToHostInt16(|g; s|bswap_32(|OSSwapLittleToHostInt32(|g; s|bswap_64(|OSSwapLittleToHostInt64(|g' "$BW"
+    echo "  byteswap ported to OSByteOrder"
+  fi
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
