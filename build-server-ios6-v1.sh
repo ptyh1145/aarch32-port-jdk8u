@@ -112,7 +112,9 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     grep -q 'uc_mcontext\.arm_' "$F" && sed -i.bakUC -E \
       -e 's/uc_mcontext\.arm_pc/uc_mcontext->__ss.__pc/g' \
       -e 's/uc_mcontext\.arm_sp/uc_mcontext->__ss.__sp/g' \
-      -e 's/uc_mcontext\.arm_fp/uc_mcontext->__ss.__r11/g' "$F"
+      -e 's/uc_mcontext\.arm_fp/uc_mcontext->__ss.__r[11]/g' \
+      -e 's/uc_mcontext\.arm_r0/uc_mcontext->__ss.__r[0]/g' "$F"
+    grep -q '0 : page_size()' "$F" && sed -i.bakPZ 's/0 : page_size()/0 : os::vm_page_size()/' "$F"
     echo "  linux->bsd include map: ${F##*/}"
   done
   # The aarch32 OS layer uses os::Linux helpers; bsd os only has os::Bsd.
@@ -141,6 +143,7 @@ class Linux {\
     static size_t initial_thread_stack_size();\
     static address initial_thread_stack_bottom();\
     static bool is_error(long x) { return (x == -1); }\
+    static size_t min_stack_allowed;\
     static int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);\
 };\
 
@@ -149,6 +152,17 @@ class Linux {\
   fi
   # iOS SDK lacks a public pthread_getattr_np; os::Linux::pthread_getattr_np
   # (declared in the facade above) is implemented in the shim as a stub.
+  # current_stack_region() calls it UNQUALIFIED at file scope -> declare it at
+  # real file scope: insert ABOVE class os in os.hpp (not inside os_bsd.hpp,
+  # which is textually included within class os).
+  OSHP="$JDK_SRC/hotspot/src/share/vm/runtime/os.hpp"
+  if grep -q 'class os: AllStatic {' "$OSHP" && ! grep -q 'pthread_getattr_np' "$OSHP"; then
+    sed -i.bakPA '/^class os: AllStatic {/i\
+#include <pthread.h>' "$OSHP"
+    sed -i.bakPB '/^class os: AllStatic {/i\
+extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);' "$OSHP"
+    echo "  pthread_getattr_np file-scope decl added to os.hpp"
+  fi
   SHIM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/os_aarch32_linuxshim.cpp"
   cat > "$SHIM" <<'SHIMEOF'
 #include "precompiled.hpp"
@@ -171,17 +185,16 @@ bool os::Linux::manually_expand_stack(Thread* thread, address addr) {
   // No Bsd counterpart; MAP_GROWSDOWN-style expansion is not used on iOS.
   return false;
 }
-size_t os::Linux::default_stack_size(ThreadType thr_type) {
-  return (thr_type == os::compiler_thread ? 4 * M : 1 * M);
-}
-size_t os::Linux::default_guard_size(ThreadType thr_type) {
-  return (thr_type == os::java_thread ? 0 : os::vm_page_size());
-}
 int os::Linux::pthread_getattr_np(pthread_t thread, pthread_attr_t* attr) {
   // No public counterpart on iOS. VM-created threads get their stack from
   // os::Bsd::initialize; attached threads see an empty region.
   memset(attr, 0, sizeof(*attr));
   return 38; // ENOSYS
+}
+// File-scope definition matching the extern "C" declaration in os.hpp
+// (current_stack_region in the seed calls it unqualified at file scope).
+int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr) {
+  return os::Linux::pthread_getattr_np(thread, attr);
 }
 SHIMEOF
   [ -s "$SHIM" ] && echo "  linux shim written"
