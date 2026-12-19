@@ -794,6 +794,15 @@ if ! JM; then
     fi
     for D in client server; do
       ln -sf ../libsaproc.dylib "$BDIST/jre/lib/$D/libsaproc.dylib" 2>/dev/null || true
+      # jdk Import.gmk adds $(INSTALL)/client/libjsig.diz (+.dSYM/.debuginfo) as
+      # prerequisites whose rules come from a parse-time FIND that may miss them;
+      # real files here satisfy make unconditionally.
+      for X in libjsig.diz libjsig.debuginfo libsaproc.diz libsaproc.debuginfo; do
+        [ -f "$BDIST/jre/lib/$X" ] && cp -f "$BDIST/jre/lib/$X" "$BDIST/jre/lib/$D/$X" || true
+      done
+      for Y in libjsig.dylib.dSYM libsaproc.dylib.dSYM; do
+        [ -d "$BDIST/jre/lib/$Y" ] && { mkdir -p "$BDIST/jre/lib/$D/$Y/Contents"; cp -f "$BDIST/jre/lib/$Y/Contents/Info.plist" "$BDIST/jre/lib/$D/$Y/Contents/" 2>/dev/null || true; } || true
+      done
       mkdir -p "$BDIST/jre/lib/$D"
       cp -f "$SRC" "$BDIST/jre/lib/$D/libjvm.dylib"
       # defs.make's debug-symbol exports for the JVM (.diz/.dSYM/.debuginfo)
