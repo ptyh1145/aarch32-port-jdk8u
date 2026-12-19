@@ -722,7 +722,7 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     --with-jvm-variants=client \
     --with-toolchain-type=clang \
     --with-debug-level=release \
-    --with-full-debug-symbols=none \
+    --disable-debug-symbols \
     --disable-headful \
     --disable-precompiled-headers --disable-ccache \
     --with-extra-cflags="$ARCH_FLAGS" \
