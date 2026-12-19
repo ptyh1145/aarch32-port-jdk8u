@@ -769,7 +769,19 @@ if ! JM; then
   BROOT="$JDK_SRC/build/macosx-aarch32-normal-client-release/hotspot"
   SRC=$(ls "$BROOT"/bsd_aarch32_*/product/libjvm.dylib 2>/dev/null | head -1)
   if [ -n "$SRC" ] && [ -f "$SRC" ]; then
+    # libsaproc.dylib (SA helper) is on the export list but its sources live in
+    # the deleted agent tree - an empty dylib satisfies the prerequisite.
+    echo 'static int mcl_saproc_placeholder;' > /tmp/saproc.c
+    clang -arch armv7s -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -dynamiclib -o "$BDIST/jre/lib/libsaproc.dylib" /tmp/saproc.c 2>/dev/null || true
+    if [ -f "$BDIST/jre/lib/libsaproc.dylib" ]; then
+      ( cd "$BDIST/jre/lib" && gzip -c libsaproc.dylib > libsaproc.diz )
+      mkdir -p "$BDIST/jre/lib/libsaproc.dylib.dSYM/Contents"
+      echo dummy > "$BDIST/jre/lib/libsaproc.dylib.dSYM/Contents/Info.plist"
+      echo dummy > "$BDIST/jre/lib/libsaproc.debuginfo"
+      echo "  libsaproc stub staged"
+    fi
     for D in client server; do
+      ln -sf ../libsaproc.dylib "$BDIST/jre/lib/$D/libsaproc.dylib" 2>/dev/null || true
       mkdir -p "$BDIST/jre/lib/$D"
       cp -f "$SRC" "$BDIST/jre/lib/$D/libjvm.dylib"
       # defs.make's debug-symbol exports for the JVM (.diz/.dSYM/.debuginfo)
