@@ -43,7 +43,16 @@ fi
 JCF="$JDK_SRC/jdk/src/macosx/bin/client/jvm.cfg"
 if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
   cp "$JDK_SRC/hotspot/make/linux/platform_aarch32" "$JDK_SRC/hotspot/make/bsd/platform_aarch32"
-  echo "  seeded make/bsd/platform_aarch32"
+  # bsd-ify the values: os_family=linux would demand jvm_linux.h (we need jvm_bsd.h),
+  # and TARGET_OS_ARCH_linux_aarch32 pulls the linux os_cpu sources. sysdefs loses
+  # -DLINUX/-D_GNU_SOURCE and gains -DBSD (matching what the zero build used).
+  sed -i.bakPF1 \
+    -e "s/^os_family = .*/os_family = bsd/" \
+    -e "s/^os_arch = .*/os_arch = bsd_aarch32/" \
+    -e "s/^os_arch_model = .*/os_arch_model = bsd_aarch32/" \
+    -e "s/^sysdefs = .*/sysdefs = -DBSD -DALLBSD_SOURCE -DAARCH32 -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS/" \
+    "$JDK_SRC/hotspot/make/bsd/platform_aarch32"
+  echo "  seeded make/bsd/platform_aarch32 (os_family/os_arch bsd-ified)"
 fi
 if [ ! -f "$JCF" ]; then
   mkdir -p "$(dirname "$JCF")"
