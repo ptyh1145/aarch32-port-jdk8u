@@ -542,8 +542,8 @@ echo "[5] build FULL images (jdk+hotspot: langtools/corba/jaxp/jaxws/nashorn/jdk
 #   /usr/bin/awk: towc: multibyte conversion failure -> force C locale (byte semantics)
 export LANG=C LC_ALL=C
 CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
-echo "[debug] spec CPU vars:"; grep -hE "^(OPENJDK_TARGET_CPU|OPENJDK_TARGET_CPU_ARCH|OPENJDK_TARGET_CPU_LEGACY|OPENJDK_TARGET_OS)=" "$JDK_SRC/build/$CONF/spec.gmk" 2>/dev/null | sed "s/^/  /" || true
-echo "[debug] hotspot MAKE_VERBOSE=y (buildtree echoes Platform_*)"
+echo "[debug] spec CPU vars:"; grep -hE "OPENJDK_TARGET_CPU|OPENJDK_TARGET_OS" "$JDK_SRC/build/$CONF/spec.gmk" 2>/dev/null | sed "s/^/  spec: /" || true
+echo "[debug] hotspot-spec ARCH/OS:"; grep -hE "^(ARCH|OS_NAME|LIBARCH|ARCH_DATA_MODEL)=" "$JDK_SRC/build/$CONF/hotspot-spec.gmk" 2>/dev/null | sed "s/^/  hs: /" || true
 echo "  CONF=$CONF (override CONF=...)"
 ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip )
 
