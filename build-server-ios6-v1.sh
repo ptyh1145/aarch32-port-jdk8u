@@ -541,6 +541,11 @@ echo "[5] build FULL images (jdk+hotspot: langtools/corba/jaxp/jaxws/nashorn/jdk
 # BSD awk on macOS runner dies in jaxp Encodings.properties (ISO-8859-1 names) under UTF-8 locale:
 #   /usr/bin/awk: towc: multibyte conversion failure -> force C locale (byte semantics)
 export LANG=C LC_ALL=C
+# Force the hotspot legacy make onto aarch32: defs.make uses ?= so exported
+# values win, and without them BUILDARCH falls back to i486 (platform_i486 ->
+# TARGET_OS_ARCH_bsd_x86 -> x86 atomics cannot build on ARM).
+export ARCH=aarch32 SRCARCH=aarch32 BUILDARCH=aarch32 LIBARCH=aarch32
+echo "[debug] forced hotspot ARCH/SRCARCH/BUILDARCH/LIBARCH=aarch32"
 CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
 echo "[debug] spec CPU vars:"; grep -hE "OPENJDK_TARGET_CPU|OPENJDK_TARGET_OS" "$JDK_SRC/build/$CONF/spec.gmk" 2>/dev/null | sed "s/^/  spec: /" || true
 echo "[debug] hotspot-spec ARCH/OS:"; grep -hE "^(ARCH|OS_NAME|LIBARCH|ARCH_DATA_MODEL)=" "$JDK_SRC/build/$CONF/hotspot-spec.gmk" 2>/dev/null | sed "s/^/  hs: /" || true
