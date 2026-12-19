@@ -62,6 +62,10 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     P="$JDK_SRC/hotspot/src/share/vm/runtime/$F"
     [ -f "$P" ] && sed -i.bakGA "s/TARGET_OS_ARCH_linux_aarch32/TARGET_OS_ARCH_bsd_aarch32/g" "$P" && echo "  guard renamed: $F"
   done
+  for F in bytes_aarch32.hpp copy_aarch32.hpp; do
+    P="$JDK_SRC/hotspot/src/cpu/aarch32/vm/$F"
+    [ -f "$P" ] && sed -i.bakGA "s/TARGET_OS_ARCH_linux_aarch32/TARGET_OS_ARCH_bsd_aarch32/g" "$P" && echo "  guard renamed: cpu/$F"
+  done
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
@@ -150,7 +154,8 @@ curl -fsSL https://github.com/libffi/libffi/releases/download/v3.3/libffi-3.3.ta
 
 [ -f "$LFP/lib/libffi.a" ] && [ -f "$LFP/lib/pkgconfig/libffi.pc" ] && echo "  libffi OK: $(ls -la "$LFP"/lib/libffi.a | awk '{print $5}')B, arch: $(lipo -info "$LFP"/lib/libffi.a 2>&1 | tr -d '\n')" || { echo "  FATAL: libffi artifacts missing"; exit 1; }
 
-echo "[2f] hotspot iOS source patches (run: libc++ OK; #undef ARM + DTRACE worked; remaining = UseMembar)"
+echo "[2f] hotspot iOS source patches (run: libc++ OK; #undef ARM + DTRACE worked)"
+echo "[2f-1] UseMembar redirect SKIPPED for server build (zero-only; aarch32 uses the #define UseMembar macro hack)"
 AZ="$JDK_SRC/hotspot/src/os_cpu/bsd_zero/vm/atomic_bsd_zero.inline.hpp"; [ -f "$AZ.orig" ] || cp "$AZ" "$AZ.orig"
 # iOS SDK's mach/arm header #defines ARM -> selects arm_* helpers using Linux __kernel_cmpxchg (absent on iOS)
 # and intptr_t(long)!=int overload fail. #undef ARM makes the whole file use generic __sync_* (correct iOS armv7).
@@ -164,6 +169,8 @@ grep -q '#undef ARM' "$AZ" && echo "  atomic_bsd_zero: #undef ARM ok" || echo " 
 # (defined true by globals_zero.hpp). Skip globals*.hpp (their product_pd/define_pd_global take UseMembar as an
 # identifier arg -> rewriting them would create pd_UseMembar/pd_pd_UseMembar and break the flag machinery).
 n=0
+# UseMembar redirect is ZERO-only (see note B above) - skipped for the server build.
+if false; then
 while IFS= read -r f; do
   if grep -q 'UseMembar' "$f"; then
     [ -f "$f.orig" ] || cp "$f" "$f.orig"
@@ -171,6 +178,11 @@ while IFS= read -r f; do
   fi
 done < <(find "$JDK_SRC/hotspot/src" \( -name '*.cpp' -o -name '*.hpp' \) ! -name 'globals*.hpp' ! -path '*cpu/aarch32*' ! -path '*os_cpu/bsd_aarch32*')
 echo "  UseMembar->pd_UseMembar patched in $n files (aarch32 paths excluded - it uses the #define UseMembar macro hack)"
+fi
+# B: UseMembar redirect is ZERO-only. The aarch32 CPU dir uses the
+#    "#define UseMembar true" macro hack (globals_aarch32.hpp) which makes all
+#    bare UseMembar references compile as true; rewriting them to pd_UseMembar
+#    breaks the build because aarch32 has no pd_UseMembar definition.
 # C: iOS SDK has no <sys/sdt.h> (DTrace). dtrace.make adds -DDTRACE_ENABLED -> dtrace.hpp includes sys/sdt.h. Disable.
 DTM="$JDK_SRC/hotspot/make/bsd/makefiles/dtrace.make"; [ -f "$DTM.orig" ] || cp "$DTM" "$DTM.orig"
 sed -i.bakC 's|^CFLAGS += -DDTRACE_ENABLED|#CFLAGS += -DDTRACE_ENABLED|' "$DTM"
