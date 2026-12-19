@@ -1,5 +1,29 @@
 [0] sanity + SDK tbd patch
   SDK armv7 slice: OK
+  seeded os_cpu/bsd_aarch32 from linux_aarch32:       18 files
+  seeded make/bsd/platform_aarch32 (os_family/os_arch bsd-ified)
+  guard renamed: atomic.inline.hpp
+  guard renamed: globals.hpp
+  guard renamed: orderAccess.inline.hpp
+  guard renamed: os.hpp
+  guard renamed: prefetch.inline.hpp
+  guard renamed: thread.hpp
+  guard renamed: threadLocalStorage.hpp
+  guard renamed: vmStructs.cpp
+  guard renamed: cpu/bytes_aarch32.hpp
+  guard renamed: cpu/copy_aarch32.hpp
+  byteswap ported to OSByteOrder
+  asm rewritten to Mach-O
+  __thread stripped: frame_aarch32.cpp
+  jfrOSInterface crt_externs stubbed
+  pthread_self cast fixed
+  linux->bsd include map: os_linux_aarch32.cpp
+  linux->bsd include map: vm_version_aarch32.cpp
+  os::Linux facade injected into os_bsd.hpp
+  pthread_getattr_np declaration inserted before guard
+  linux shim written
+  seeded make/bsd/makefiles/aarch32.make
+  created /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/jdk/src/macosx/bin/client/jvm.cfg
   patching tbd platform (null)->ios ...
     libSystem.tbd platform:ios lines: 1
     alias: libc.tbd
@@ -29,7 +53,7 @@ clang: error: linker command failed with exit code 1 (use -v to see invocation)
   hotspot macos->iphone version-min patched
 [2d] globalDefinitions_gcc.hpp: finite(f) -> isfinite(f) (run#9: iOS removed finite()=__IPHONE_NA; standard C99 isfinite available)
   finite->isfinite patched (4 occurrences)
-[2e] cross-build libffi (armv7/iOS6.1 static) — Zero hard-requires <ffi.h>; run#10: 3.4.6 failed (PAGE_MAX_SIZE gone on new SDK + arm sysv.S emits .cfi_* that Mach-O clang-as rejects)
+[2e] cross-build libffi (aarch32 port requires ffi for ALL variants)
   libffi source + prebuilt configure ready
 configure: WARNING: unrecognized options: --disable-multilib
 checking build system type... x86_64-apple-darwin
@@ -217,21 +241,21 @@ make[3]: Nothing to be done for `all'.
 Making all in man
 make[3]: Nothing to be done for `all'.
 depbase=`echo src/prep_cif.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/prep_cif.lo -MD -MP -MF $depbase.Tpo -c -o src/prep_cif.lo ../src/prep_cif.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/prep_cif.lo -MD -MP -MF $depbase.Tpo -c -o src/prep_cif.lo ../src/prep_cif.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/types.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/types.lo -MD -MP -MF $depbase.Tpo -c -o src/types.lo ../src/types.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/types.lo -MD -MP -MF $depbase.Tpo -c -o src/types.lo ../src/types.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/raw_api.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/raw_api.lo ../src/raw_api.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/raw_api.lo ../src/raw_api.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/java_raw_api.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/java_raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/java_raw_api.lo ../src/java_raw_api.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/java_raw_api.lo -MD -MP -MF $depbase.Tpo -c -o src/java_raw_api.lo ../src/java_raw_api.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/raw_api.lo -MD -MP -MF src/.deps/raw_api.Tpo -c ../src/raw_api.c -o src/raw_api.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/types.lo -MD -MP -MF src/.deps/types.Tpo -c ../src/types.c -o src/types.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/prep_cif.lo -MD -MP -MF src/.deps/prep_cif.Tpo -c ../src/prep_cif.c -o src/prep_cif.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/java_raw_api.lo -MD -MP -MF src/.deps/java_raw_api.Tpo -c ../src/java_raw_api.c -o src/java_raw_api.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/prep_cif.lo -MD -MP -MF src/.deps/prep_cif.Tpo -c ../src/prep_cif.c -o src/prep_cif.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/types.lo -MD -MP -MF src/.deps/types.Tpo -c ../src/types.c -o src/types.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/java_raw_api.lo -MD -MP -MF src/.deps/java_raw_api.Tpo -c ../src/java_raw_api.c -o src/java_raw_api.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/raw_api.lo -MD -MP -MF src/.deps/raw_api.Tpo -c ../src/raw_api.c -o src/raw_api.o
 ../src/java_raw_api.c:328:46: warning: 'ffi_java_raw_size' is deprecated [-Wdeprecated-declarations]
   328 |   ffi_java_raw *raw = (ffi_java_raw*)alloca (ffi_java_raw_size (cif));
       |                                              ^
@@ -244,25 +268,536 @@ include/ffi.h:299:56: note: 'ffi_java_raw_size' has been explicitly marked depre
 include/ffi.h:295:93: note: 'ffi_java_ptrarray_to_raw' has been explicitly marked deprecated here
   295 | void ffi_java_ptrarray_to_raw (ffi_cif *cif, void **args, ffi_java_raw *raw) __attribute__((deprecated));
       |                                                                                             ^
-depbase=`echo src/closures.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/closures.lo -MD -MP -MF $depbase.Tpo -c -o src/closures.lo ../src/closures.c &&\
-	mv -f $depbase.Tpo $depbase.Plo
 2 warnings generated.
+depbase=`echo src/closures.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/closures.lo -MD -MP -MF $depbase.Tpo -c -o src/closures.lo ../src/closures.c &&\
+	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/arm/ffi.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/arm/ffi.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/ffi.lo ../src/arm/ffi.c &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src   -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/arm/ffi.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/ffi.lo ../src/arm/ffi.c &&\
 	mv -f $depbase.Tpo $depbase.Plo
 depbase=`echo src/arm/sysv.lo | sed 's|[^/]*$|.deps/&|;s|\.lo$||'`;\
-	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src  -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -MT src/arm/sysv.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/sysv.lo ../src/arm/sysv.S &&\
+	/bin/sh ./libtool  --tag=CC   --mode=compile /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I..  -I. -I../include -Iinclude -I../src  -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -MT src/arm/sysv.lo -MD -MP -MF $depbase.Tpo -c -o src/arm/sysv.lo ../src/arm/sysv.S &&\
 	mv -f $depbase.Tpo $depbase.Plo
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/closures.lo -MD -MP -MF src/.deps/closures.Tpo -c ../src/closures.c -o src/closures.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -MT src/arm/sysv.lo -MD -MP -MF src/arm/.deps/sysv.Tpo -c ../src/arm/sysv.S -o src/arm/sysv.o
-libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=16384 -DPAGE_SIZE=4096 -Wall -fexceptions -MT src/arm/ffi.lo -MD -MP -MF src/arm/.deps/ffi.Tpo -c ../src/arm/ffi.c -o src/arm/ffi.o
-../src/arm/sysv.S:362:8: error: expected absolute expression
-.align PAGE_MAX_SHIFT
-       ^
-make[3]: *** [src/arm/sysv.lo] Error 1
-make[3]: *** Waiting for unfinished jobs....
-make[2]: *** [all-recursive] Error 1
-make[1]: *** [all] Error 2
-make: *** [all-all] Error 2
-  FATAL: libffi build failed
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/arm/ffi.lo -MD -MP -MF src/arm/.deps/ffi.Tpo -c ../src/arm/ffi.c -o src/arm/ffi.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -MT src/arm/sysv.lo -MD -MP -MF src/arm/.deps/sysv.Tpo -c ../src/arm/sysv.S -o src/arm/sysv.o
+libtool: compile:  /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -DHAVE_CONFIG_H -I. -I.. -I. -I../include -Iinclude -I../src -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -MT src/closures.lo -MD -MP -MF src/.deps/closures.Tpo -c ../src/closures.c -o src/closures.o
+/bin/sh ./libtool  --tag=CC   --mode=link /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc  -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions   -o libffi_convenience.la  src/prep_cif.lo src/types.lo src/raw_api.lo src/java_raw_api.lo src/closures.lo   src/arm/ffi.lo src/arm/sysv.lo 
+/bin/sh ./libtool  --tag=CC   --mode=link /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc  -arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12 -Wall -fexceptions -no-undefined -version-info `grep -v '^#' ../libtool-version`     -o libffi.la -rpath /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib src/prep_cif.lo src/types.lo src/raw_api.lo src/jav ...[trunc 61]
+libtool: link: ar cru .libs/libffi_convenience.a  src/prep_cif.o src/types.o src/raw_api.o src/java_raw_api.o src/closures.o src/arm/ffi.o src/arm/sysv.o
+libtool: link: ar cru .libs/libffi.a  src/prep_cif.o src/types.o src/raw_api.o src/java_raw_api.o src/closures.o src/arm/ffi.o src/arm/sysv.o
+libtool: link: ranlib .libs/libffi_convenience.a
+libtool: link: ranlib .libs/libffi.a
+libtool: link: ( cd ".libs" && rm -f "libffi_convenience.la" && ln -s "../libffi_convenience.la" "libffi_convenience.la" )
+libtool: link: ( cd ".libs" && rm -f "libffi.la" && ln -s "../libffi.la" "libffi.la" )
+MAKE x86_64-apple-darwin24.6.0 :        0 * install
+Making install in include
+make[3]: Nothing to be done for `install-exec-am'.
+ ../../install-sh -c -d '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/include'
+ /usr/bin/install -c -m 644 ffi.h ffitarget.h '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/include'
+Making install in testsuite
+make[3]: Nothing to be done for `install-exec-am'.
+make[3]: Nothing to be done for `install-data-am'.
+Making install in man
+make[3]: Nothing to be done for `install-exec-am'.
+ ../../install-sh -c -d '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/share/man/man3'
+ /usr/bin/install -c -m 644 ../../man/ffi.3 ../../man/ffi_call.3 ../../man/ffi_prep_cif.3 ../../man/ffi_prep_cif_var.3 '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/share/man/man3'
+ ../install-sh -c -d '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib'
+ /bin/sh ./libtool   --mode=install /usr/bin/install -c   libffi.la '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib'
+libtool: install: /usr/bin/install -c .libs/libffi.lai /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib/libffi.la
+libtool: install: /usr/bin/install -c .libs/libffi.a /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib/libffi.a
+libtool: install: chmod 644 /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib/libffi.a
+libtool: install: ranlib /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib/libffi.a
+ ../install-sh -c -d '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib/pkgconfig'
+ /usr/bin/install -c -m 644 libffi.pc '/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib/pkgconfig'
+  libffi OK: 26136B, arch: Non-fat file: /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-libffi/lib/libffi.a is architecture: armv7s
+[2f] hotspot iOS source patches (run: libc++ OK; #undef ARM + DTRACE worked)
+[2f-1] UseMembar redirect SKIPPED for server build (zero-only; aarch32 uses the #define UseMembar macro hack)
+  atomic_bsd_zero: #undef ARM ok
+  DTRACE_ENABLED disabled
+[2g] os/bsd iOS guards (run: HOTSPOT_LIB_ARCH fixed; now sys/proc_info.h + vm_version_ext_x86 + __sync_8 builtin)
+  os_bsd.cpp proc_info/objc-auto guarded
+  os_perf_bsd x86 deps removed
+  os_bsd_zero sync_8 stub guarded for clang
+[2h] os/bsd iOS round2 (run 49817996693: dyld bind, crt_externs, libproc) — [2g] all passed
+  os_bsd.cpp dyld+crt_externs patched
+  os_perf_bsd libproc stubbed
+[2i] os_perf_bsd round3 (run 49833137953: net/route.h absent on iOS) — os_bsd r2 passed
+  os_perf_bsd net headers+network_utilization guarded
+[2j] link round1 (run 50036845005: _NSGetEnviron C++-mangled) — ALL VM SOURCES COMPILED, linking libjvm.dylib
+  _NSGetEnviron extern C fixed
+[2k] jdk natives round1 (run 50050528152: jvm.cfg passed; crt_externs.h in jdk natives)
+  patched: jdk/src/solaris/native/java/lang/ProcessEnvironment_md.c
+  patched: jdk/src/solaris/native/java/lang/childproc.h
+  patched: jdk/src/macosx/bin/java_md_macosx.h
+[2l] jdk natives round2 (run 50053617008: objc-runtime.h vestigial + jni_util.h old-style decl)
+  java_props_macosx objc include removed
+  jni_util.h decl fixed
+[2m] jdk natives round3 (run 50056774405: java_props_macosx.c CF/objc header storm)
+  java_props_macosx.c stubbed for iOS
+[2n] libjli round (run 50061772820: old-style decls + Cocoa header storm in launcher md)
+  java.c GrowKnownVMs decl fixed
+  java_md_macosx.c stubbed for iOS
+[2o] skip macosx-only native libs on iOS (run 50070112836: libAppleScriptEngine Cocoa/JavaNativeFoundation)
+  PlatformLibraries macosx blocks gated
+[2p] libnet round (run 50074356297: DefaultProxySelector K&R fn-pointer typedefs)
+  DefaultProxySelector typedefs prototyped
+[2q] libnet round2 (run 50078510901: ICMP headers absent from iOS 6.1 SDK)
+  icmp headers provided
+[2r] libnet round3 (run 50083826310: net/if_arp.h + netinet/in_var.h)
+  in6_var/in_var includes removed
+  if_arp.h provided
+[2s] libnio round (run 50101318010: disconnectx is macOS 10.11+/iOS 9+, absent on iOS 6)
+  DatagramChannelImpl disconnectx routed to BSD path
+[2t] libkrb5 round (run 50111942030: osxkrb5 pulls -framework Kerberos, absent on iOS)
+  libkrb5 osxkrb5 gated (sun.security.krb5 falls back to pure-Java)
+[2u] libmanagement round (run 50121319417: sys/proc_info.h + libproc.h absent on iOS)
+  proc_info/libproc stubs provided
+[2v] libawt round2 (run 50137061330: mlib fptr K&R empty-param typedef)
+  mlib fptr variadic fixed
+[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)
+Using autoconf at /usr/local/bin/autoconf [autoconf (GNU Autoconf) 2.73]
+Generating generated-configure.sh
+(No custom hook found at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/jdk/make/closed/autoconf/custom-hook.m4)
+[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 libffi, hide host libffi)
+Running generated-configure.sh
+configure: Configuration created at Sat Dec 19 15:32:39 UTC 2026.
+configure: configure script generated at timestamp 1797694357.
+checking for basename... /usr/bin/basename
+checking for bash... /bin/bash
+checking for cat... /bin/cat
+checking for chmod... /bin/chmod
+checking for cmp... /usr/bin/cmp
+checking for comm... /usr/bin/comm
+checking for cp... /bin/cp
+checking for cut... /usr/bin/cut
+checking for date... /bin/date
+checking for gdiff... no
+checking for diff... /usr/bin/diff
+checking for dirname... /usr/bin/dirname
+checking for echo... /bin/echo
+checking for expr... /bin/expr
+checking for file... /usr/bin/file
+checking for find... /usr/bin/find
+checking for head... /usr/bin/head
+checking for ln... /bin/ln
+checking for ls... /bin/ls
+checking for mkdir... /bin/mkdir
+checking for mktemp... /usr/bin/mktemp
+checking for mv... /bin/mv
+checking for nawk... no
+checking for gawk... no
+checking for awk... /usr/bin/awk
+checking for printf... /usr/bin/printf
+checking for rm... /bin/rm
+checking for sh... /bin/sh
+checking for sort... /usr/bin/sort
+checking for tail... /usr/bin/tail
+checking for tar... /usr/bin/tar
+checking for tee... /usr/bin/tee
+checking for touch... /usr/bin/touch
+checking for tr... /usr/bin/tr
+checking for uname... /usr/bin/uname
+checking for uniq... /usr/bin/uniq
+checking for wc... /usr/bin/wc
+checking for which... /usr/bin/which
+checking for xargs... /usr/bin/xargs
+checking for gawk... no
+checking for mawk... no
+checking for nawk... no
+checking for awk... awk
+checking for grep that handles long lines and -e... /usr/bin/grep
+checking for egrep... /usr/bin/grep -E
+checking for fgrep... /usr/bin/grep -F
+checking for a sed that does not truncate output... /usr/bin/sed
+checking for cygpath... no
+checking for greadlink... no
+checking for readlink... /usr/bin/readlink
+checking for df... /bin/df
+checking for SetFile... /usr/bin/SetFile
+checking for cpio... /usr/bin/cpio
+checking for pandoc... no
+checking build system type... i386-apple-darwin24.6.0
+checking host system type... arm-apple-darwin11
+checking target system type... arm-apple-darwin11
+checking openjdk-build os-cpu... macosx-x86
+checking openjdk-target os-cpu... macosx-aarch32
+checking compilation type... cross
+checking for top-level directory... /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u
+checking for presence of closed sources... no
+checking if closed source is suppressed (openjdk-only)... no
+checking which variant of the JDK to build... normal
+checking which interpreter of the JVM to build... template
+checking which variants of the JVM to build... client
+checking which debug level to use... release
+checking for sysroot... /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk
+checking for toolchain path... 
+checking for extra path... 
+checking where to store configuration... in default location
+checking what configuration name to use... macosx-aarch32-normal-client-release
+checking for apt-get... no
+checking for yum... no
+checking for port... no
+checking for pkgutil... pkgutil
+checking for gmake... no
+checking for make... /usr/bin/make
+configure: Testing potential make at /usr/bin/make, found using make in PATH
+configure: Using GNU make 3.81 (or later) at /usr/bin/make (version: GNU Make 3.81)
+checking if find supports -delete... yes
+checking for unzip... /usr/bin/unzip
+checking for zip... /usr/bin/zip
+checking for ldd... no
+checking for readelf... no
+checking for greadelf... no
+checking for hg... no
+checking for git... /usr/local/bin/git
+checking for stat... /usr/bin/stat
+checking for time... /usr/bin/time
+checking for dsymutil... /usr/bin/dsymutil
+checking for xattr... /usr/bin/xattr
+checking for codesign... /usr/bin/codesign
+checking if openjdk_codesign certificate is present... no
+checking for arm-apple-darwin11-pkg-config... no
+checking for pkg-config... /usr/local/bin/pkg-config
+configure: WARNING: using cross tools not prefixed with host triplet
+checking pkg-config is at least version 0.9.0... yes
+checking for 7z... 7z
+checking for wget... wget
+checking headful support... headless only
+checking whether to build JFR... true
+configure: Found potential Boot JDK using configure arguments
+checking for Boot JDK... /Users/runner/hostedtoolcache/Java_Temurin-Hotspot_jdk/8.0.514-1/x64/Contents/Home
+checking Boot JDK version... openjdk version "1.8.0_514" OpenJDK Runtime Environment (Temurin)(build 1.8.0_514-b01) OpenJDK 64-Bit Server VM (Temurin)(build 25.514-b01, mixed mode) 
+checking for java in Boot JDK... ok
+checking for javac in Boot JDK... ok
+checking for javah in Boot JDK... ok
+checking for javap in Boot JDK... ok
+checking for jar in Boot JDK... ok
+checking for rmic in Boot JDK... ok
+checking for native2ascii in Boot JDK... ok
+checking if Boot JDK is 32 or 64 bits... 64
+checking flags for boot jdk java command ...  
+checking flags for boot jdk java command for big workloads...  -Xms64M -Xmx1600M -XX:ThreadStackSize=1536
+checking flags for boot jdk java command for small workloads...  -XX:+UseSerialGC -Xms32M -Xmx512M
+configure: Xcode major version: 16
+configure: Using default toolchain clang (clang/LLVM)
+checking Determining if we need to set DEVELOPER_DIR... no
+checking for xcodebuild... /usr/bin/xcodebuild
+checking Determining Xcode SDK path... /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk
+configure: Will use user supplied compiler CC=/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc
+checking resolved symbolic links for CC... no symlink
+configure: Using clang C compiler version 17.0.0 [Apple clang version 17.0.0 (clang-1700.0.13.5) Target: armv7s-apple-darwin24.6.0 Thread model: posix InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin]
+checking for arm-apple-darwin11-/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc... /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc
+checking whether the C compiler works... yes
+checking for C compiler default output file name... a.out
+checking for suffix of executables... 
+checking whether we are cross compiling... yes
+checking for suffix of object files... o
+checking whether the compiler supports GNU C... yes
+checking whether /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc accepts -g... yes
+checking for /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc option to enable C23 features... -std=gnu23
+configure: Will use user supplied compiler CXX=/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx
+checking resolved symbolic links for CXX... no symlink
+configure: Using clang C++ compiler version 17.0.0 [Apple clang version 17.0.0 (clang-1700.0.13.5) Target: armv7s-apple-darwin24.6.0 Thread model: posix InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin]
+checking whether the compiler supports GNU C++... yes
+checking whether /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx accepts -g... yes
+checking how to run the C preprocessor... /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -std=gnu23 -E
+checking how to run the C++ preprocessor... /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx -E
+checking for arm-apple-darwin11-ar... no
+checking for ar... ar
+configure: Rewriting AR to "/usr/bin/ar"
+checking for arm-apple-darwin11-gobjc... no
+checking for arm-apple-darwin11-gcc... no
+checking for arm-apple-darwin11-objcc... no
+checking for arm-apple-darwin11-objc... no
+checking for arm-apple-darwin11-cc... no
+checking for arm-apple-darwin11-CC... no
+checking for arm-apple-darwin11-clang... no
+checking for gobjc... no
+checking for gcc... gcc
+checking whether the compiler supports GNU Objective C... yes
+checking whether gcc accepts -g... yes
+configure: Rewriting OBJC to "/usr/bin/gcc"
+checking for lipo... /usr/bin/lipo
+checking for arm-apple-darwin11-strip... no
+checking for strip... strip
+configure: Rewriting STRIP to "/usr/bin/strip"
+checking for otool... /usr/bin/otool
+checking for arm-apple-darwin11-nm... no
+checking for nm... nm
+configure: Rewriting NM to "/usr/bin/nm"
+checking for arm-apple-darwin11-gobjdump... no
+checking for arm-apple-darwin11-objdump... no
+checking for gobjdump... no
+checking for objdump... objdump
+configure: Rewriting OBJDUMP to "/usr/bin/objdump"
+configure: WARNING: Ignoring value of BUILD_CC from the environment. Use command line variables instead.
+checking for clang... /usr/bin/clang
+checking for clang++... /usr/bin/clang++
+configure: WARNING: Ignoring value of BUILD_LD from the environment. Use command line variables instead.
+checking for ld... /usr/bin/ld
+checking for jtreg... no
+checking for stdio.h... yes
+checking for stdlib.h... yes
+checking for string.h... yes
+checking for inttypes.h... yes
+checking for stdint.h... yes
+checking for strings.h... yes
+checking for sys/stat.h... yes
+checking for sys/types.h... yes
+checking for unistd.h... yes
+checking for stdio.h... (cached) yes
+checking size of int *... 4
+checking for target address size... 32 bits
+checking whether byte ordering is bigendian... no
+checking if the C++ compiler supports "-std=gnu++98 -Werror"... yes
+checking if the C compiler supports "-Wformat-overflow -Werror"... yes
+checking if the C++ compiler supports "-Wformat-overflow -Werror"... yes
+checking if both compilers support "-Wformat-overflow -Werror"... yes
+checking if the C++ compiler supports "-ffp-contract=off -Werror"... yes
+checking if the C compiler supports "-m32"... yes
+checking if the C++ compiler supports "-m32"... yes
+checking if both compilers support "-m32"... yes
+checking if the C compiler supports "-m32"... yes
+checking if the C++ compiler supports "-m32"... yes
+checking if both compilers support "-m32"... yes
+checking if we should generate debug symbols... true
+checking if we should zip debug-info files... yes
+checking what type of native debug symbols to use (this will override previous settings)... not specified
+configure: --with-native-debug-symbols not specified. Using values from --disable-debug-symbols and --disable-zip-debug-info
+checking what is not needed on MacOSX?... alsa pulse x11
+checking for X... no
+checking for X11/extensions/shape.h... no
+Using freetype: bundled
+checking for main in -ljpeg... no
+configure: Will use jpeg decoder bundled with the OpenJDK source
+checking for which giflib to use... bundled
+checking for compress in -lz... yes
+checking for which zlib to use... system
+checking for cos in -lm... yes
+checking for dlopen in -ldl... yes
+checking if elliptic curve crypto implementation is present... yes
+checking for number of cores... 4
+checking for memory size... 14336 MB
+checking for appropriate number of jobs to run in parallel... 4
+checking whether to use sjavac... no
+checking is ccache enabled... no, explicitly disabled
+checking if build directory is on local disk... yes
+configure: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/config.status
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/spec.gmk
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot-spec.gmk
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/bootcycle-spec.gmk
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/compare.sh
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/spec.sh
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/Makefile
+config.status: creating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/config.h
+found it
+
+====================================================
+A new configuration has been successfully created in
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release
+using configure arguments '--openjdk-target=arm-apple-darwin11 --with-sys-root=/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk --with-boot-jdk=/Users/runner/hostedtoolcache/Java_Temurin-Hotspot_jdk/8.0.514-1/x64/Contents/Home --with-jvm-variants=client --with-toolchain-type=clang --with-debug-level=release --disable-headful --disable-precompiled-headers --disable-ccache --with-extra-cflags='-arch armv7s -miphoneos-version-min=6.0 -isysroot /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/sdk/iPhoneOS6.1.sdk -Qunused-arguments -DOS_IOS -Wno-sync-alignment -W ...[trunc 1008]
+
+Configuration summary:
+* Debug level:    release
+* JDK variant:    normal
+* JVM variants:   client
+* OpenJDK target: OS: macosx, CPU architecture: aarch32, address length: 32
+
+Tools summary:
+* Boot JDK:       openjdk version "1.8.0_514" OpenJDK Runtime Environment (Temurin)(build 1.8.0_514-b01) OpenJDK 64-Bit Server VM (Temurin)(build 25.514-b01, mixed mode)  (at /Users/runner/hostedtoolcache/Java_Temurin-Hotspot_jdk/8.0.514-1/x64/Contents/Home)
+* Toolchain:      clang (clang/LLVM)
+* C Compiler:     Version 17.0.0 (at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cc -std=gnu23)
+* C++ Compiler:   Version 17.0.0 (at /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build-ios6-wrap/ios-cxx)
+
+Build performance summary:
+* Cores to use:   4
+* Memory limit:   14336 MB
+
+[5] build FULL images (jdk+hotspot: langtools/corba/jaxp/jaxws/nashorn/jdk -> j2re-image with rt.jar)
+[debug] forced hotspot ARCH/SRCARCH/BUILDARCH/LIBARCH=aarch32
+[debug] spec CPU vars:
+  spec: OPENJDK_TARGET_OS:=macosx
+  spec: OPENJDK_TARGET_OS_API:=posix
+  spec: OPENJDK_TARGET_OS_ENV:=macosx
+  spec: OPENJDK_TARGET_CPU:=aarch32
+  spec: OPENJDK_TARGET_CPU_ARCH:=aarch32
+  spec: OPENJDK_TARGET_CPU_BITS:=32
+  spec: OPENJDK_TARGET_CPU_ENDIAN:=little
+  spec: OPENJDK_TARGET_CPU_ISADIR:=
+  spec: OPENJDK_TARGET_CPU_LIBDIR:=
+  spec: OPENJDK_TARGET_CPU_LEGACY:=aarch32
+  spec: OPENJDK_TARGET_CPU_LEGACY_LIB:=aarch32
+  spec: OPENJDK_TARGET_CPU_OSARCH:=arm
+  spec: OPENJDK_TARGET_CPU_JLI_CFLAGS:=-DLIBARCHNAME='"aarch32"'
+  spec: OPENJDK_TARGET_OS_API_DIR:=solaris
+  spec: OPENJDK_TARGET_OS_EXPORT_DIR:=macosx
+  spec: ifeq ($(OPENJDK_TARGET_OS), windows)
+  spec: ifeq ($(OPENJDK_TARGET_OS), macosx)
+[debug] hotspot-spec ARCH/OS:
+  hs: ARCH_DATA_MODEL=$(OPENJDK_TARGET_CPU_BITS)
+  hs: LIBARCH=$(OPENJDK_TARGET_CPU_LEGACY_LIB)
+  hs: ARCH=$(OPENJDK_TARGET_CPU_ARCH)
+  CONF=macosx-aarch32-normal-client-release (override CONF=...)
+Building 'macosx-aarch32-normal-client-release' (matching CONF=macosx-aarch32-normal-client-release)
+(cd /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/make && /usr/bin/make -s VERBOSE="-s" LOG_LEVEL="warn" -R -I /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/make/common "SPEC=/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/spec.gmk" -j4 -f SourceRevision.gmk create-source-revision-tracker)
+Building OpenJDK for target 'images' in configuration 'macosx-aarch32-normal-client-release'
+
+## Starting langtools
+Compiling 2 files for BUILD_TOOLS
+Compiling 32 properties into resource bundles
+Compiling 782 files for BUILD_BOOTSTRAP_LANGTOOLS
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Creating langtools/dist/bootstrap/lib/javac.jar
+Updating langtools/dist/lib/src.zip
+Compiling 785 files for BUILD_FULL_JAVAC
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Creating langtools/dist/lib/classes.jar
+## Finished langtools (build time 00:00:34)
+
+## Starting hotspot
+make[2]: warning: -jN forced in submake: disabling jobserver mode.
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating directory list ../shared_dirs.lst
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+INFO: ENABLE_FULL_DEBUG_SYMBOLS=1
+Creating Makefile ...
+Creating flags.make ...
+Creating flags_vm.make ...
+Creating vm.make ...
+Creating adlc.make ...
+Creating jvmti.make ...
+Creating jfr.make ...
+Creating sa.make ...
+Creating dtrace.make ...
+warning: [options] bootstrap class path not set in conjunction with -source 1.7
+warning: [options] bootstrap class path not set in conjunction with -source 1.7
+1 warning
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_compiler1/product/../generated/jvmtifiles/jvmtiEnv.hpp
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_compiler1/product/../generated/jvmtifiles/jvmtiEnter.cpp
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_compiler1/product/../generated/jvmtifiles/jvmtiEnterTrace.cpp
+1 warning
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_compiler1/product/../generated/jvmtifiles/bytecodeInterpreterWithChecks.cpp
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_compiler1/product/../generated/jvmtifiles/jvmti.h
+Generating /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_compiler1/product/../generated/jvmtifiles/jvmtiEnvRecommended.cpp
+warning: [options] bootstrap class path not set in conjunction with -source 1.7
+1 warning
+Generating jfrEventClasses.hpp
+Making /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_compiler1/product/../generated/sa-jdi.jar
+warning: [options] bootstrap class path not set in conjunction with -source 1.7
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+1 warning
+Warning: generation and use of skeletons and static stubs for JRMP
+is deprecated. Skeletons are unnecessary, and static stubs have
+been superseded by dynamically generated stubs. Users are
+encouraged to migrate away from using rmic to generate skeletons and static
+stubs. See the documentation for java.rmi.server.UnicastRemoteObject.
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/cpu/aarch32/vm/aarch32Test.cpp
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/compiler/abstractCompiler.cpp
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/utilities/accessFlags.cpp
+Compiling /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/concurrentMarkSweep/adaptiveFreeList.cpp
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/concurrentMarkSweep/adaptiveFreeList.cpp:27:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/concurrentMarkSweep/freeChunk.hpp:31:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/mutex.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/os.hpp:855:
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/os/bsd/vm/os_bsd.hpp:273:8: error: expected member name or ';' after declaration specifiers
+  273 | extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);
+      | ~~~~~~ ^
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/utilities/accessFlags.cpp:26:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/oops/oop.inline.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/shared/ageTable.hpp:30:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/shared/gcTrace.hpp:32:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/gc_implementation/shared/copyFailedInfo.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/thread.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/memory/threadLocalAllocBuffer.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/oops/typeArrayOop.hpp:In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/cpu/aarch32/vm/aarch32Test.cpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/code/codeBlob.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/oops/arrayOop.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/memory/universe.inline.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/memory/universe.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/utilities/array.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/memory/allocation.inline.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/atomic.inline.hpp:47:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/os_cpu/bsd_aarch32/vm/atomic_linux_aarch32.inline.hpp:31:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/os.hpp:855:
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/os/bsd/vm/os_bsd.hpp:273:8: error: expected member name or ';' after declaration specifiers
+28:
+In file included from   273 | extern "C" int pthread_geta/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/asm/codeBuffer.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/code/oopRecorder.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/memory/universe.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/utilities/array.hpp:29:
+ttr_nIn file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/memory/allocation.inline.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/atomic.inline.hpp:47:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/os_cpu/bsd_aarch32/vm/atomic_linux_aarch32.inline.hpp:31:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/os.hpp:855:
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/os/bsd/vm/os_bsd.hpp:273:8: error: expected member name or ';' after declaration specifiers
+  273 | extern "C" int pp(pthread_t thread, pthread_attr_t* attr);
+      | ~~~~~~ ^
+thread_getattr_np(pthread_t thread, pthread_attr_t* attr);
+      | ~~~~~~ ^
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/compiler/abstractCompiler.cpp:26:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/compiler/abstractCompiler.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/ci/compilerInterface.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/ci/ciArray.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/ci/ciConstant.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/ci/ciNullObject.hpp:30:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/ci/ciUtilities.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/ci/ciEnv.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/ci/ciObjectFactory.hpp:30:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/utilities/growableArray.hpp:29:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/memory/allocation.inline.hpp:28:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/atomic.inline.hpp:47:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/os_cpu/bsd_aarch32/vm/atomic_linux_aarch32.inline.hpp:31:
+In file included from /Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/share/vm/runtime/os.hpp:855:
+/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/hotspot/src/os/bsd/vm/os_bsd.hpp:273:8: error: expected member name or ';' after declaration specifiers
+  273 | extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);
+      | ~~~~~~ ^
+1 error generated.
+make[6]: *** [aarch32Test.o] Error 1
+make[6]: *** Waiting for unfinished jobs....
+1 error generated.
+make[6]: *** [accessFlags.o] Error 1
+1 error generated.
+make[6]: *** [adaptiveFreeList.o] Error 1
+1 error generated.
+make[6]: *** [abstractCompiler.o] Error 1
+make[5]: *** [the_vm] Error 2
+make[4]: *** [product1] Error 2
+make[3]: *** [generic_build1] Error 2
+make[2]: *** [product1] Error 2
+make[1]: *** [/Users/runner/work/aarch32-port-jdk8u/aarch32-port-jdk8u/build/macosx-aarch32-normal-client-release/hotspot/_hotspot.timestamp] Error 2
+make: *** [hotspot-only] Error 2
