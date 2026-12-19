@@ -150,6 +150,13 @@ class Linux {\
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
+  # clang (unlike gcc) sees two identical-signature INSN-generated cmp overloads
+  # as ambiguous for a size_t argument - cast to u4 at the call site.
+  SGB="$JDK_SRC/hotspot/src/cpu/aarch32/vm/stubGenerator_aarch32.cpp"
+  if [ -f "$SGB" ] && grep -q '__ cmp(count, tmp_set_size);' "$SGB"; then
+    sed -i.bakCM 's|__ cmp(count, tmp_set_size);|__ cmp(count, (u4)tmp_set_size);|' "$SGB"
+    echo "  stubGenerator cmp cast fixed"
+  fi
   # iOS SDK lacks a public pthread_getattr_np; os::Linux::pthread_getattr_np
   # (declared in the facade above) is implemented in the shim as a stub.
   # current_stack_region() calls it UNQUALIFIED at file scope -> declare it at
