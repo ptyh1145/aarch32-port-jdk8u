@@ -545,6 +545,8 @@ export LANG=C LC_ALL=C
 # values win, and without them BUILDARCH falls back to i486 (platform_i486 ->
 # TARGET_OS_ARCH_bsd_x86 -> x86 atomics cannot build on ARM).
 export ARCH=aarch32 SRCARCH=aarch32 BUILDARCH=aarch32 LIBARCH=aarch32
+# iOS SDK has no dtrace and the aarch32 dtrace rules reference linux sources
+export HOTSPOT_DISABLE_DTRACE_PROBES=true
 echo "[debug] forced hotspot ARCH/SRCARCH/BUILDARCH/LIBARCH=aarch32"
 CONF="${CONF:-$(ls "$JDK_SRC/build" 2>/dev/null | head -1 || true)}"
 echo "[debug] spec CPU vars:"; grep -hE "OPENJDK_TARGET_CPU|OPENJDK_TARGET_OS" "$JDK_SRC/build/$CONF/spec.gmk" 2>/dev/null | sed "s/^/  spec: /" || true
