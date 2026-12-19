@@ -54,6 +54,14 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     "$JDK_SRC/hotspot/make/bsd/platform_aarch32"
   echo "  seeded make/bsd/platform_aarch32 (os_family/os_arch bsd-ified)"
   cp "$JDK_SRC/hotspot/make/linux/makefiles/aarch32.make" "$JDK_SRC/hotspot/make/bsd/makefiles/aarch32.make"
+  # share/vm has per-os_cpu include branches; point the linux_aarch32 guards at
+  # bsd_aarch32 so the seeded (linux-named) os_cpu files are actually included.
+  # The aarch32 CPU dir uses the "#define UseMembar true" macro hack, so the
+  # zero-script UseMembar redirect must NOT touch aarch32 paths (excluded above).
+  for F in atomic.inline.hpp globals.hpp orderAccess.inline.hpp os.hpp prefetch.inline.hpp thread.hpp threadLocalStorage.hpp vmStructs.cpp; do
+    P="$JDK_SRC/hotspot/src/share/vm/runtime/$F"
+    [ -f "$P" ] && sed -i.bakGA "s/TARGET_OS_ARCH_linux_aarch32/TARGET_OS_ARCH_bsd_aarch32/g" "$P" && echo "  guard renamed: $F"
+  done
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
@@ -161,8 +169,8 @@ while IFS= read -r f; do
     [ -f "$f.orig" ] || cp "$f" "$f.orig"
     sed -i.bakUM 's/UseMembar/pd_UseMembar/g' "$f"; n=$((n+1))
   fi
-done < <(find "$JDK_SRC/hotspot/src" \( -name '*.cpp' -o -name '*.hpp' \) ! -name 'globals*.hpp')
-echo "  UseMembar->pd_UseMembar patched in $n files"
+done < <(find "$JDK_SRC/hotspot/src" \( -name '*.cpp' -o -name '*.hpp' \) ! -name 'globals*.hpp' ! -path '*cpu/aarch32*' ! -path '*os_cpu/bsd_aarch32*')
+echo "  UseMembar->pd_UseMembar patched in $n files (aarch32 paths excluded - it uses the #define UseMembar macro hack)"
 # C: iOS SDK has no <sys/sdt.h> (DTrace). dtrace.make adds -DDTRACE_ENABLED -> dtrace.hpp includes sys/sdt.h. Disable.
 DTM="$JDK_SRC/hotspot/make/bsd/makefiles/dtrace.make"; [ -f "$DTM.orig" ] || cp "$DTM" "$DTM.orig"
 sed -i.bakC 's|^CFLAGS += -DDTRACE_ENABLED|#CFLAGS += -DDTRACE_ENABLED|' "$DTM"
