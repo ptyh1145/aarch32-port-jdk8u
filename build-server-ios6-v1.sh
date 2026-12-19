@@ -722,6 +722,7 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     --with-jvm-variants=client \
     --with-toolchain-type=clang \
     --with-debug-level=release \
+    --with-full-debug-symbols=none \
     --disable-headful \
     --disable-precompiled-headers --disable-ccache \
     --with-extra-cflags="$ARCH_FLAGS" \
@@ -758,6 +759,24 @@ if [ -f "$JSIG_SRC" ]; then
   echo placeholder > "$BDIST/jre/lib/libjsig.dylib.dSYM"
   echo placeholder > "$BDIST/jre/lib/libsaproc.dylib.dSYM"
 fi
+# jdk CopyFiles.gmk: for 32-bit non-(client+server) builds it generates jvm.cfg
+# with printf "-client KNOWN" which BSD printf parses as options. Force copy mode.
+CFGK="$JDK_SRC/jdk/make/CopyFiles.gmk"
+if [ -f "$CFGK" ] && ! grep -q 'MCL aarch32 jvmcfg' "$CFGK"; then
+  python3 - "$CFGK" <<'PYCFG'
+import sys
+p=sys.argv[1]; t=open(p,'rb').read().decode()
+t=t.replace("ifeq ($(COPY_JVM_CFG_FILE), true)",
+"# MCL aarch32 jvmcfg: aarch32 client-only must use the committed cfg\nifeq ($(OPENJDK_TARGET_CPU), aarch32)\n  COPY_JVM_CFG_FILE := true\nendif\nifeq ($(COPY_JVM_CFG_FILE), true)",1)
+open(p,'wb').write(t.encode())
+PYCFG
+  echo "  CopyFiles.gmk jvm.cfg copy-mode forced"
+fi
+for A in arm aarch32; do
+  mkdir -p "$JDK_SRC/jdk/src/macosx/bin/$A"
+  printf -- '-client KNOWN\n-server ALIASED_TO -client\n-minimal ALIASED_TO -client\n' > "$JDK_SRC/jdk/src/macosx/bin/$A/jvm.cfg"
+done
+echo "  macosx/bin/{arm,aarch32}/jvm.cfg written"
 JM() { ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip ZIP_DEBUGINFO_FILES=0 ); }
 if ! JM; then
   # bsd export list also wants dist/jre/lib/{client,server}/libjvm.dylib, for
