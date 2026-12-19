@@ -753,7 +753,6 @@ if [ -f "$JSIG_SRC" ]; then
   mkdir -p "$BDIST/jre/lib"
   clang -arch armv7s -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -dynamiclib -o "$BDIST/jre/lib/libjsig.dylib" "$JSIG_SRC" 2>&1 | head -3 || true
   for D in server client; do mkdir -p "$BDIST/jre/lib/$D"; ln -sf ../libjsig.dylib "$BDIST/jre/lib/$D/libjsig.dylib" 2>/dev/null || cp -f "$BDIST/jre/lib/libjsig.dylib" "$BDIST/jre/lib/$D/"; done
-  [ -f "$BDIST/jre/lib/libjsig.dylib" ] && echo "  libjsig.dylib prebuilt into dist"
   # ENABLE_FULL_DEBUG_SYMBOLS wants libjsig.diz (+maybe .dSYM/.debuginfo) too.
   if [ -f "$BDIST/jre/lib/libjsig.dylib" ]; then
     ( cd "$BDIST/jre/lib" && gzip -c libjsig.dylib > libjsig.diz )
@@ -762,7 +761,22 @@ if [ -f "$JSIG_SRC" ]; then
     echo "  libjsig.diz + dSYM stubs created"
   fi
 fi
-( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip )
+JM() { ( cd "$JDK_SRC" && make CONF="$CONF" BUILD_HEADLESS_ONLY=true MAKE_VERBOSE=y images CONF_CHECK=skip ); }
+if ! JM; then
+  # bsd export list also wants dist/jre/lib/{client,server}/libjvm.dylib, for
+  # which no rule exists. The VM itself has been linked by then - stage it and
+  # resume make (incremental, only the export step re-runs).
+  BROOT="$JDK_SRC/build/macosx-aarch32-normal-client-release/hotspot"
+  SRC=$(ls "$BROOT"/bsd_aarch32_*/product/libjvm.dylib 2>/dev/null | head -1)
+  if [ -n "$SRC" ] && [ -f "$SRC" ]; then
+    for D in client server; do mkdir -p "$BDIST/jre/lib/$D"; cp -f "$SRC" "$BDIST/jre/lib/$D/libjvm.dylib"; done
+    echo "  libjvm.dylib staged into dist (post-make retry)"
+    JM
+  else
+    echo "  make failed and no libjvm.dylib to stage"
+    exit 1
+  fi
+fi
 
 echo "[5b] retag armv7s -> armv7 (device dyld enforces CPU subtype; codegen is already A4-safe)"
 # 32-bit Mach-O header: cputype @4, cpusubtype @8. cputype 0c000000 = ARM; subtype
