@@ -153,7 +153,7 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
 #include "prims/jvm.h"
 #include "runtime/extendedPC.hpp"
 #include "runtime/os.hpp"
-#include "runtime/os_bsd.inline.hpp"
+#include "os_bsd.inline.hpp"
 #include "runtime/thread.hpp"
 // Non-seed os::Linux helpers for the aarch32-on-BSD port.
 bool       os::Bsd::Linux::signal_handlers_are_installed = false;
