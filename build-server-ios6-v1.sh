@@ -696,6 +696,13 @@ grep -q 'fptr)(void \*, ...)' "$JDK_SRC/jdk/src/share/native/sun/awt/medialib/aw
 echo "[3] autogen (jdk8u: script lives in common/autoconf/, not repo root)"
 ( cd "$JDK_SRC" && bash common/autoconf/autogen.sh )
 
+# hotspot/make/bsd/Makefile:55 - "If $(GAMMADIR)/agent dir is not present,
+# SA components are not built." The SA C code (ps_core.c) is mac-x86-only and
+# unused; delete the agent tree so the SA build is skipped entirely.
+if [ -d "$JDK_SRC/hotspot/agent" ]; then
+  rm -rf "$JDK_SRC/hotspot/agent"
+  echo "  hotspot/agent removed (SA skip mechanism)"
+fi
 echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 libffi, hide host libffi)"
 ( cd "$JDK_SRC" && CC="$WRAP/ios-cc" CXX="$WRAP/ios-cxx" BUILD_CC=cc BUILD_LD=cc \
   PKG_CONFIG_LIBDIR="$LFP/lib/pkgconfig" PKG_CONFIG_PATH="$LFP/lib/pkgconfig" \
@@ -706,7 +713,6 @@ echo "[4] configure (armv7s/iOS6.1, ZERO only; PKG_CONFIG_LIBDIR -> our armv7 li
     --with-jvm-variants=client \
     --with-toolchain-type=clang \
     --with-debug-level=release \
-    --disable-sa-jdi \
     --disable-headful \
     --disable-precompiled-headers --disable-ccache \
     --with-extra-cflags="$ARCH_FLAGS" \
