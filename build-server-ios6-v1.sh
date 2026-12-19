@@ -773,6 +773,10 @@ if ! JM; then
     # the deleted agent tree - an empty dylib satisfies the prerequisite.
     echo 'static int mcl_saproc_placeholder;' > /tmp/saproc.c
     clang -arch armv7s -miphoneos-version-min=$MIN_IOS -isysroot "$IOS_SDK" -dynamiclib -o "$BDIST/jre/lib/libsaproc.dylib" /tmp/saproc.c 2>/dev/null || true
+    # sa-jdi.jar is on the export list but its sources (agent tree) are gone.
+    mkdir -p "$BDIST/lib" /tmp/emptyjar
+    ( cd /tmp/emptyjar && jar cf "$BDIST/lib/sa-jdi.jar" . ) || : > "$BDIST/lib/sa-jdi.jar"
+    echo "  sa-jdi.jar placeholder created"
     if [ -f "$BDIST/jre/lib/libsaproc.dylib" ]; then
       ( cd "$BDIST/jre/lib" && gzip -c libsaproc.dylib > libsaproc.diz )
       mkdir -p "$BDIST/jre/lib/libsaproc.dylib.dSYM/Contents"
