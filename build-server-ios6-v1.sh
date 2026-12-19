@@ -148,9 +148,13 @@ public:\
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
   # iOS SDK lacks pthread_getattr_np (Linux/glibc + macOS public API).
-  if grep -q 'pthread_getattr_np' "$OSB" 2>/dev/null || grep -rq 'pthread_getattr_np' "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32" 2>/dev/null; then
-    { echo 'extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);'; } >> "$OSB"
-    echo "  pthread_getattr_np declaration appended to os_bsd.hpp"
+  # Insert BEFORE the trailing include-guard #endif - appending after it lands
+  # outside the guard and breaks on multiple inclusion.
+  if grep -q 'pthread_getattr_np' "$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/"*.cpp 2>/dev/null; then
+    sed -i.bakPG '/^#endif \/\/ OS_BSD_VM_OS_BSD_HPP/i\
+extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);\
+' "$OSB"
+    echo "  pthread_getattr_np declaration inserted before guard"
   fi
   SHIM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/os_aarch32_linuxshim.cpp"
   cat > "$SHIM" <<'SHIMEOF'
