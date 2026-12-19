@@ -112,7 +112,7 @@ GD="$JDK_SRC/hotspot/src/share/vm/utilities/globalDefinitions_gcc.hpp"; [ -f "$G
 sed -i.bak7 's/return finite(/return isfinite(/g' "$GD"
 grep -q 'return isfinite(f)' "$GD" && echo "  finite->isfinite patched ($(grep -c 'return isfinite(f)' "$GD") occurrences)" || echo "  WARN: finite patch not applied"
 
-echo "[2e] cross-build libffi (aarch32 port requires ffi for ALL variants)" — Zero hard-requires <ffi.h>; run#10: 3.4.6 failed (PAGE_MAX_SIZE gone on new SDK + arm sysv.S emits .cfi_* that Mach-O clang-as rejects)"
+echo "[2e] cross-build libffi (aarch32 port requires ffi for ALL variants)"
 LFP="$JDK_SRC/build-libffi"; rm -rf "$LFP"; mkdir -p "$LFP"
 LFS=/tmp/libffi-src; rm -rf "$LFS"
 curl -fsSL https://github.com/libffi/libffi/releases/download/v3.3/libffi-3.3.tar.gz -o /tmp/libffi.tgz && tar xzf /tmp/libffi.tgz -C /tmp && mv /tmp/libffi-3.3 "$LFS"
@@ -124,7 +124,7 @@ curl -fsSL https://github.com/libffi/libffi/releases/download/v3.3/libffi-3.3.ta
     --prefix="$LFP" --enable-static --disable-shared --disable-multilib --disable-docs \
     CFLAGS="-arch armv7s -miphoneos-version-min=6.0 -isysroot $IOS_SDK -march=armv7-a -mcpu=cortex-a8 -mfpu=vfp3-d16 -DPAGE_MAX_SIZE=4096 -DPAGE_SIZE=4096 -DPAGE_MAX_SHIFT=12 -DPAGE_SHIFT=12" && \
   make -j4 && make install ) || { echo "  FATAL: libffi build failed"; exit 1; }
-fi
+
 [ -f "$LFP/lib/libffi.a" ] && [ -f "$LFP/lib/pkgconfig/libffi.pc" ] && echo "  libffi OK: $(ls -la "$LFP"/lib/libffi.a | awk '{print $5}')B, arch: $(lipo -info "$LFP"/lib/libffi.a 2>&1 | tr -d '\n')" || { echo "  FATAL: libffi artifacts missing"; exit 1; }
 
 echo "[2f] hotspot iOS source patches (run: libc++ OK; #undef ARM + DTRACE worked; remaining = UseMembar)"
