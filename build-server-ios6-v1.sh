@@ -157,10 +157,16 @@ class Linux {\
   # which is textually included within class os).
   OSHP="$JDK_SRC/hotspot/src/share/vm/runtime/os.hpp"
   if grep -q 'class os: AllStatic {' "$OSHP" && ! grep -q 'pthread_getattr_np' "$OSHP"; then
-    sed -i.bakPA '/^class os: AllStatic {/i\
-#include <pthread.h>' "$OSHP"
-    sed -i.bakPB '/^class os: AllStatic {/i\
-extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);' "$OSHP"
+    python3 - "$OSHP" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace("class os: AllStatic {",
+    "#include <pthread.h>\n"
+    'extern "C" int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr);\n'
+    "class os: AllStatic {", 1)
+open(p, "w").write(s)
+PYEOF
     echo "  pthread_getattr_np file-scope decl added to os.hpp"
   fi
   SHIM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/os_aarch32_linuxshim.cpp"
