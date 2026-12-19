@@ -74,6 +74,13 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     sed -i.bakBS2 's|bswap_16(|OSSwapLittleToHostInt16(|g; s|bswap_32(|OSSwapLittleToHostInt32(|g; s|bswap_64(|OSSwapLittleToHostInt64(|g' "$BW"
     echo "  byteswap ported to OSByteOrder"
   fi
+  # ELF-only asm directives (.global/.type) rejected by the Mach-O assembler.
+  # Rewrite for iOS armv7: underscore-prefixed symbol, .globl, no .type.
+  ASM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/asm_os_linux_aarch32.s"
+  if [ -f "$ASM" ]; then
+    printf '/* Mach-O (iOS) variant - frame-pointer helper */\n.text\n.globl _linux_aarch32_current_frame_pointer\n_linux_aarch32_current_frame_pointer:\n\tmov\tr0, sp\n\tbx\tlr\n' > "$ASM"
+    echo "  asm rewritten to Mach-O"
+  fi
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
