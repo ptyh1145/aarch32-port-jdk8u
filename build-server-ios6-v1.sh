@@ -150,6 +150,29 @@ class Linux {\
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
+  # Trap-based CPU probing cannot work on iOS xnu (BUS_ADRALN instead of
+  # SIGILL for alignment faults) and /proc/cpuinfo is absent. Short-circuit
+  # get_processor_features with a hardcoded Cortex-A8 (iPhone3,1) profile.
+  VVC="$JDK_SRC/hotspot/src/cpu/aarch32/vm/vm_version_aarch32.cpp"
+  if [ -f "$VVC" ] && grep -q 'enum ProcessorFeatures f = FT_NONE;' "$VVC"; then
+    python3 - "$VVC" <<'PYVV'
+import sys
+p=sys.argv[1]; t=open(p,'rb').read().decode()
+old='  enum ProcessorFeatures f = FT_NONE;\n'
+new=(
+"  // iOS6/A4: hardcode Cortex-A8 (armv7, VFPv3-D16, hw divide; no NEON/CRC32).\n"
+"  _features = (ProcessorFeatures)(FT_HW_DIVIDE | FT_VFPV2 | FT_VFPV3 | FT_ARMV7 | FT_ARMV6T2 | FT_ARMV6K);\n"
+"  UseCRC32Intrinsics = false;\n"
+"  UseMultiplyToLenIntrinsic = false;\n"
+"  UseNeon = false;\n"
+"  _cpu_features = os::strdup(\"0x41:0x0:0xc08:1\");\n"
+"  return;\n")
+assert old in t, "probe anchor missing"
+t=t.replace(old,new,1)
+open(p,'wb').write(t.encode())
+print("  cpu probe short-circuited (Cortex-A8 hardcoded)")
+PYVV
+  fi
   # detect_cpu_features stub intentionally executes arch instructions and the
   # handler NOPs them on SIGILL. On iOS xnu, alignment-sensitive instructions
   # (ldrexd etc) raise SIGBUS instead -> treat BUS the same during the test.
