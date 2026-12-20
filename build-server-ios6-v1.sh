@@ -222,6 +222,14 @@ size_t os::Bsd::default_stack_size(os::ThreadType thr_type) {
 address os::Bsd::ucontext_get_pc(ucontext_t* uc) {
   return (address)uc->uc_mcontext->__ss.__pc;
 }
+
+// icache_aarch32.hpp calls glibc's __clear_cache(); iOS has no such symbol.
+// Darwin equivalent: sys_icache_invalidate (libSystem). This is THE JIT
+// correctness primitive - must flush the I-cache after code emission.
+#include <libkern/OSCacheControl.h>
+extern "C" void __clear_cache(void* start, void* end) {
+  sys_icache_invalidate(start, (char*)end - (char*)start);
+}
 SHIMEOF
   [ -s "$SHIM" ] && echo "  linux shim written"
   # current_stack_region(): glibc pthread_getattr_np path is dead on iOS
@@ -864,7 +872,7 @@ fi
 # come from libc++ at runtime and are fine).
 LIBJVM_OUT=$(ls "$JDK_SRC"/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_*/product/libjvm.dylib 2>/dev/null | head -1)
 if [ -n "$LIBJVM_OUT" ]; then
-  BAD=$(nm -u "$LIBJVM_OUT" | grep '__Z' | grep -vE 'nothrow|_ZdlPv|_Znam|_Znwm|_ZdaPv|_ZdlPvm|__cxa_' || true)
+  BAD=$(nm -u "$LIBJVM_OUT" | grep -E '__Z|___' | grep -vE 'nothrow|_ZdlPv|_Znam|_Znwm|_ZdaPv|_ZdlPvm|__cxa_|____HI|___sfread' || true)
   if [ -n "$BAD" ]; then
     echo "FATAL: libjvm has unexpected undefined C++ symbols (would dlopen-fail on device):"
     echo "$BAD"
