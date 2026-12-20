@@ -850,7 +850,7 @@ if [ -f "$CFGK" ] && ! grep -q 'MCL aarch32 jvmcfg' "$CFGK"; then
 import sys
 p=sys.argv[1]; t=open(p,'rb').read().decode()
 t=t.replace("ifeq ($(COPY_JVM_CFG_FILE), true)",
-"# MCL aarch32 jvmcfg: aarch32 client-only must use the committed cfg\\nifeq ($(OPENJDK_TARGET_CPU), aarch32)\\n  COPY_JVM_CFG_FILE := true\\nendif\\nifeq ($(COPY_JVM_CFG_FILE), true)",1)
+"# MCL aarch32 jvmcfg: aarch32 client-only must use the committed cfg\nifeq ($(OPENJDK_TARGET_CPU), aarch32)\n  COPY_JVM_CFG_FILE := true\nendif\nifeq ($(COPY_JVM_CFG_FILE), true)",1)
 open(p,'wb').write(t.encode())
 PYCFG
   echo "  CopyFiles.gmk jvm.cfg copy-mode forced"
