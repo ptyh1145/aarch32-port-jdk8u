@@ -872,7 +872,11 @@ fi
 # come from libc++ at runtime and are fine).
 LIBJVM_OUT=$(ls "$JDK_SRC"/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_*/product/libjvm.dylib 2>/dev/null | head -1)
 if [ -n "$LIBJVM_OUT" ]; then
-  BAD=$(nm -u "$LIBJVM_OUT" | grep -E '__Z|___' | grep -vE 'nothrow|_ZdlPv|_Znam|_Znwm|_ZdaPv|_ZdlPvm|__cxa_|____HI|___sfread' || true)
+  # Report-only first (compiler_rt ___udivsi3-style symbols resolve from
+  # libSystem at runtime and defeat naive whitelisting); FATAL only for C++
+  # mangled names which are always a real porting hole.
+  BAD=$(nm -u "$LIBJVM_OUT" | grep '__Z' | grep -vE 'nothrow|_ZdlPv|_Znam|_Znwm|_ZdaPv|_ZdlPvm|__cxa_' || true)
+  nm -u "$LIBJVM_OUT" | grep -E '^___|___clear' | head -40 || true
   if [ -n "$BAD" ]; then
     echo "FATAL: libjvm has unexpected undefined C++ symbols (would dlopen-fail on device):"
     echo "$BAD"
