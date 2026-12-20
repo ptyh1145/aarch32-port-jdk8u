@@ -150,6 +150,14 @@ class Linux {\
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
+  # detect_cpu_features stub intentionally executes arch instructions and the
+  # handler NOPs them on SIGILL. On iOS xnu, alignment-sensitive instructions
+  # (ldrexd etc) raise SIGBUS instead -> treat BUS the same during the test.
+  OH="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/os_linux_aarch32.cpp"
+  if [ -f "$OH" ] && grep -q 'else if (sig == SIGILL && VM_Version::is_determine_features_test_running())' "$OH"; then
+    sed -i.bakBX 's|} else if (sig == SIGILL \&\& VM_Version::is_determine_features_test_running()) {|} else if ((sig == SIGILL || sig == SIGBUS) \&\& VM_Version::is_determine_features_test_running()) {|' "$OH"
+    echo "  SIGBUS routed into detect-stub NOP handler"
+  fi
   # clang (unlike gcc) sees two identical-signature INSN-generated cmp overloads
   # as ambiguous for a size_t argument - cast to u4 at the call site.
   SGB="$JDK_SRC/hotspot/src/cpu/aarch32/vm/stubGenerator_aarch32.cpp"
