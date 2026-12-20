@@ -158,12 +158,12 @@ class Linux {\
     python3 - "$VVC" <<'PYVV'
 import sys
 p=sys.argv[1]; t=open(p,'rb').read().decode()
-old='  enum ProcessorFeatures f = FT_NONE;\\n'
-new=('  enum ProcessorFeatures f = FT_NONE;\\n'
-"  // iOS6/A4: hardcode Cortex-A8 (armv7, VFPv3-D16, hw divide; no NEON/CRC32).\\n"
+old='  enum ProcessorFeatures f = FT_NONE;\n'
+new=('  enum ProcessorFeatures f = FT_NONE;\n'
+"  // iOS6/A4: hardcode Cortex-A8 (armv7, VFPv3-D16, hw divide; no NEON/CRC32).\n"
 "  _features = (ProcessorFeatures)(FT_HW_DIVIDE | FT_VFPV2 | FT_VFPV3 | FT_ARMV7 | FT_ARMV6T2 | FT_ARMV6K);\n"
-"  UseCRC32Intrinsics = false;\\n"
-"  UseNeon = false;\\n"
+"  UseCRC32Intrinsics = false;\n"
+"  UseNeon = false;\n"
 "  _cpu_features = os::strdup(\"0x41:0x0:0xc08:1\");\n"
 "  return;\n")
 assert old in t, "probe anchor missing"
@@ -850,7 +850,7 @@ if [ -f "$CFGK" ] && ! grep -q 'MCL aarch32 jvmcfg' "$CFGK"; then
 import sys
 p=sys.argv[1]; t=open(p,'rb').read().decode()
 t=t.replace("ifeq ($(COPY_JVM_CFG_FILE), true)",
-"# MCL aarch32 jvmcfg: aarch32 client-only must use the committed cfg\nifeq ($(OPENJDK_TARGET_CPU), aarch32)\n  COPY_JVM_CFG_FILE := true\nendif\nifeq ($(COPY_JVM_CFG_FILE), true)",1)
+"# MCL aarch32 jvmcfg: aarch32 client-only must use the committed cfg\\nifeq ($(OPENJDK_TARGET_CPU), aarch32)\\n  COPY_JVM_CFG_FILE := true\\nendif\\nifeq ($(COPY_JVM_CFG_FILE), true)",1)
 open(p,'wb').write(t.encode())
 PYCFG
   echo "  CopyFiles.gmk jvm.cfg copy-mode forced"
