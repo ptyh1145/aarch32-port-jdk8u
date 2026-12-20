@@ -158,9 +158,9 @@ class Linux {\
     python3 - "$VVC" <<'PYVV'
 import sys
 p=sys.argv[1]; t=open(p,'rb').read().decode()
-old='  enum ProcessorFeatures f = FT_NONE;\n'
-new=(
-"  // iOS6/A4: hardcode Cortex-A8 (armv7, VFPv3-D16, hw divide; no NEON/CRC32).\n"
+old='  enum ProcessorFeatures f = FT_NONE;\\n'
+new=('  enum ProcessorFeatures f = FT_NONE;\\n'
+"  // iOS6/A4: hardcode Cortex-A8 (armv7, VFPv3-D16, hw divide; no NEON/CRC32).\\n"
 "  _features = (ProcessorFeatures)(FT_HW_DIVIDE | FT_VFPV2 | FT_VFPV3 | FT_ARMV7 | FT_ARMV6T2 | FT_ARMV6K);\n"
 "  UseCRC32Intrinsics = false;\\n"
 "  UseNeon = false;\\n"
