@@ -224,6 +224,28 @@ address os::Bsd::ucontext_get_pc(ucontext_t* uc) {
 }
 SHIMEOF
   [ -s "$SHIM" ] && echo "  linux shim written"
+  # current_stack_region(): glibc pthread_getattr_np path is dead on iOS
+  # (is_primordial_thread()==false under BSD, and our getattr stub ENOSYSes).
+  # Replace the else-branch with the PUBLIC iOS stack probes.
+  OSSEED="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/os_linux_aarch32.cpp"
+  if [ -f "$OSSEED" ] && grep -q 'pthread_getattr_np(pthread_self(), &attr)' "$OSSEED"; then
+    python3 - "$OSSEED" <<'PYCSR'
+import sys
+p=sys.argv[1]; t=open(p,'rb').read().decode()
+a=t.find('pthread_attr_t attr;')
+b=t.find('pthread_attr_destroy(&attr);')
+assert a!=-1 and b!=-1 and b>a, "current_stack_region anchors not found"
+ls=t.rfind('\n',0,a)+1
+le=t.find('\n',b)+1
+repl=("    // iOS6: public stack probes instead of glibc pthread_getattr_np.\n"
+      "    size_t ssz = pthread_get_stacksize_np(pthread_self());\n"
+      "    *bottom = (address)pthread_get_stackaddr_np(pthread_self()) - ssz;\n"
+      "    *size   = ssz;\n")
+t=t[:ls]+repl+t[le:]
+open(p,'wb').write(t.encode())
+print("  current_stack_region rewritten for iOS")
+PYCSR
+  fi
   echo "  seeded make/bsd/makefiles/aarch32.make"
 fi
 if [ ! -f "$JCF" ]; then
