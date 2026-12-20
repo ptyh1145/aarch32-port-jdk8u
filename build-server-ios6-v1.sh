@@ -209,6 +209,19 @@ int os::Linux::pthread_getattr_np(pthread_t thread, pthread_attr_t* attr) {
 int pthread_getattr_np(pthread_t thread, pthread_attr_t* attr) {
   return os::Linux::pthread_getattr_np(thread, attr);
 }
+
+// os/bsd/vm/os_bsd.cpp references these os::Bsd members whose definitions
+// normally live in os_cpu/bsd_x86 (not compiled for aarch32) - supply them.
+#include <ucontext.h>
+size_t os::Bsd::min_stack_allowed = 64 * K;
+bool os::Bsd::supports_variable_stack_size() { return true; }
+void os::Bsd::init_thread_fpu_state() {}
+size_t os::Bsd::default_stack_size(os::ThreadType thr_type) {
+  return (thr_type == os::compiler_thread ? 4 * M : 1 * M);
+}
+address os::Bsd::ucontext_get_pc(ucontext_t* uc) {
+  return (address)uc->uc_mcontext->__ss.__pc;
+}
 SHIMEOF
   [ -s "$SHIM" ] && echo "  linux shim written"
   echo "  seeded make/bsd/makefiles/aarch32.make"
@@ -823,6 +836,20 @@ if ! JM; then
   fi
 fi
 
+# Gate: -undefined dynamic_lookup lets dylib links succeed even with missing
+# C++ symbols, which only explode at dlopen on device. Fail the build here if
+# any unexpected mangled undefined symbol remains (operator new/delete/nothrow
+# come from libc++ at runtime and are fine).
+LIBJVM_OUT=$(ls "$JDK_SRC"/build/macosx-aarch32-normal-client-release/hotspot/bsd_aarch32_*/product/libjvm.dylib 2>/dev/null | head -1)
+if [ -n "$LIBJVM_OUT" ]; then
+  BAD=$(nm -u "$LIBJVM_OUT" | grep '__Z' | grep -vE 'nothrow|_ZdlPv|_Znam|_Znwm|_ZdaPv|_ZdlPvm|__cxa_' || true)
+  if [ -n "$BAD" ]; then
+    echo "FATAL: libjvm has unexpected undefined C++ symbols (would dlopen-fail on device):"
+    echo "$BAD"
+    exit 1
+  fi
+  echo "  libjvm undefined-symbol gate: PASS"
+fi
 echo "[5b] retag armv7s -> armv7 (device dyld enforces CPU subtype; codegen is already A4-safe)"
 # 32-bit Mach-O header: cputype @4, cpusubtype @8. cputype 0c000000 = ARM; subtype
 # 0b000000 = ARM_V7S -> patch to 09000000 = ARM_V7. Applies to all dylibs + executables
