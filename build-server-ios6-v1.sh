@@ -74,12 +74,13 @@ if [ ! -f "$JDK_SRC/hotspot/make/bsd/platform_aarch32" ]; then
     sed -i.bakBS2 's|bswap_16(|OSSwapLittleToHostInt16(|g; s|bswap_32(|OSSwapLittleToHostInt32(|g; s|bswap_64(|OSSwapLittleToHostInt64(|g' "$BW"
     echo "  byteswap ported to OSByteOrder"
   fi
-  # ELF-only asm directives (.global/.type) rejected by the Mach-O assembler.
-  # Rewrite for iOS armv7: underscore-prefixed symbol, .globl, no .type.
+  # The frame-pointer helper: keep the .s file EMPTY (vm.make lists it) and
+  # define the symbol in the C++ shim instead - hand-written .s crossed
+  # ARM/Thumb domains under clang17 (bx lr executed as ARM word -> SIGILL).
   ASM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/asm_os_linux_aarch32.s"
   if [ -f "$ASM" ]; then
-    printf '/* Mach-O (iOS) variant - frame-pointer helper */\n.text\n.globl _linux_aarch32_current_frame_pointer\n_linux_aarch32_current_frame_pointer:\n\tmov\tr0, sp\n\tbx\tlr\n' > "$ASM"
-    echo "  asm rewritten to Mach-O"
+    printf '/* iOS: symbol provided by os_aarch32_linuxshim.cpp */\n' > "$ASM"
+    echo "  asm neutralized"
   fi
   # Old clang on darwin/arm32: "thread-local storage is not supported for the
   # current target". The only __thread users are debug frame-print helpers in
@@ -244,6 +245,11 @@ bool os::Linux::chained_handler(int sig, siginfo_t* siginfo, void* context) {
 bool os::Linux::manually_expand_stack(Thread* thread, address addr) {
   // No Bsd counterpart; MAP_GROWSDOWN-style expansion is not used on iOS.
   return false;
+}
+// The aarch32 seed's os::current_frame_pointer calls this helper; the original
+// .s implementation crossed ARM/Thumb domains under clang17. C builtin version:
+extern "C" void* linux_aarch32_current_frame_pointer() {
+  return __builtin_frame_address(0);
 }
 int os::Linux::pthread_getattr_np(pthread_t thread, pthread_attr_t* attr) {
   // No public counterpart on iOS. VM-created threads get their stack from
