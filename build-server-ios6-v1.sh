@@ -155,8 +155,8 @@ class Linux {\
   # LDREXD (8-byte exclusive) which xnu refuses. Single-line switch to
   # __atomic_compare_exchange_n: 4-byte intptr_t forces LDREX/STREX.
   AM="$JDK_SRC/hotspot/src/os_cpu/bsd_aarch32/vm/atomic_linux_aarch32.inline.hpp"
-  if [ -f "$AM" ] && grep -q " return __sync_val_compare_and_swap(dest, compare_value, exchange_value);" "$AM"; then
-    sed -i.bakAC "s| return __sync_val_compare_and_swap(dest, compare_value, exchange_value);| { intptr_t old = compare_value; __atomic_compare_exchange_n(dest, \&old, exchange_value, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE); return old; }|" "$AM"
+  if [ -f "$AM" ]; then
+    sed -i.bakAC "/Atomic::cmpxchg_ptr(intptr_t/,/^}/s| return __sync_val_compare_and_swap(dest, compare_value, exchange_value);| { intptr_t old = compare_value; __atomic_compare_exchange_n(dest, \&old, exchange_value, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE); return old; }|" "$AM"
     echo "  cmpxchg_ptr switched to __atomic"
   fi
   # UseMembar: the aarch32 port forces this ON via a #define macro hack, which
