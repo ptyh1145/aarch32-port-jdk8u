@@ -150,6 +150,14 @@ class Linux {\
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
+  # aarch32 defines SUPPORTS_NATIVE_CX8 -> oopDesc::atomic_compare_exchange_oop
+  # compiles to the 64-bit LDREXD native path; on iOS6/xnu it faults
+  # (SEGV_ACCERR). Undef => heap-lock fallback, the path ZERO used on-device OK.
+  GD="$JDK_SRC/hotspot/src/cpu/aarch32/vm/globalDefinitions_aarch32.hpp"
+  if [ -f "$GD" ] && grep -q '^#define SUPPORTS_NATIVE_CX8' "$GD"; then
+    sed -i.bakCX 's|^#define SUPPORTS_NATIVE_CX8|/* MCL: #define SUPPORTS_NATIVE_CX8 */|' "$GD"
+    echo "  SUPPORTS_NATIVE_CX8 undefined"
+  fi
   # Trap-based CPU probing cannot work on iOS xnu (BUS_ADRALN instead of
   # SIGILL for alignment faults) and /proc/cpuinfo is absent. Short-circuit
   # get_processor_features with a hardcoded Cortex-A8 (iPhone3,1) profile.
