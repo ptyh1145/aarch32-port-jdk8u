@@ -150,6 +150,15 @@ class Linux {\
 ' "$OSB"
     echo "  os::Linux facade injected into os_bsd.hpp"
   fi
+  # UseMembar: the aarch32 port forces this ON via a #define macro hack, which
+  # makes C1 emit dmb barriers around normal field accesses. ARMv7 already
+  # guarantees MP ordering, so these are pure overhead on A4/A5. The seed only
+  # uses bare "UseMembar" tokens, so rewriting the macro name is sufficient.
+  GM="$JDK_SRC/hotspot/src/cpu/aarch32/vm/globals_aarch32.hpp"
+  if [ -f "$GM" ] && grep -q '#define UseMembar true' "$GM"; then
+    sed -i.bakMB 's|#define UseMembar true|#define UseMembar false|' "$GM"
+    echo "  UseMembar disabled"
+  fi
   # aarch32 defines SUPPORTS_NATIVE_CX8 -> oopDesc::atomic_compare_exchange_oop
   # compiles to the 64-bit LDREXD native path; on iOS6/xnu it faults
   # (SEGV_ACCERR). Undef => heap-lock fallback, the path ZERO used on-device OK.
